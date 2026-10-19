@@ -187,7 +187,7 @@ const M = {
     font-size: 17px;
     font-weight: 600;
     color: white;
-    font-family: ${Colors.fontFamilyLexend};
+    font-family: ${Colors.fontFamilyOnest};
     letter-spacing: -0.2px;
   `,
   CloseButton: styled.button`

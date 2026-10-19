@@ -253,7 +253,7 @@ const T = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   Footer: styled.div`
@@ -285,7 +285,7 @@ const T = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   HeaderTitle: styled.p`
@@ -299,7 +299,7 @@ const T = {
     margin: 0px;
     font-size: 15px;
     font-family: ${Colors.fontFamily};
-    color: #999;
+    color: #5c6370;
     text-align: center;
   `,
   Wrapper: styled.main`

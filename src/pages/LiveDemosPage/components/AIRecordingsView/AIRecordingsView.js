@@ -11,13 +11,14 @@ import 'antd/es/skeleton/style'
 
 import styled from 'styled-components'
 import mainColors from '../../../../constants/mainColors'
+import LibraryCard from '../DemoTags/LibraryCard.js'
 
 const AIRecordingsView = memo((props) => {
   const navigate = useNavigate()
 
   const cards = useMemo(
-    () => generateAutoRecordingCards(props.autoRecordings, navigate),
-    [props.autoRecordings, navigate]
+    () => generateAutoRecordingCards(props, navigate),
+    [props.autoRecordings, props.catalog, props.selecting, props.selectedIds, props.onToggleTag, props.onToggleSelect, navigate]
   )
 
   return (
@@ -30,7 +31,8 @@ const AIRecordingsView = memo((props) => {
   )
 })
 
-function generateAutoRecordingCards(autoRecordings, navigate) {
+function generateAutoRecordingCards(props, navigate) {
+  const autoRecordings = props.autoRecordings
   const loading = autoRecordings === null
 
   if (loading) {
@@ -66,28 +68,29 @@ function generateAutoRecordingCards(autoRecordings, navigate) {
   return (
     <S.Container>
       {autoRecordings.map((recording) => {
-        const recordingName = (recording.aiName ? recording.aiName : recording.firstDemoSuggestion?.name) || 'Untitled Recording';
+        const recordingName = (recording.aiName ? recording.aiName : recording.firstDemoSuggestion?.name) || 'Untitled Recording'
+        const selected = (props.selectedIds || []).some((id) => String(id) === String(recording._id))
 
         return (
-        <S.RecordingCard
-          key={recording._id}
-          onClick={() => navigate(`/workspace/${recording.workspaceId}/auto-recording/${recording._id}`)}
-        >
-          {recording.firstDemoSuggestion?.thumbnailImageData && (
-            <S.Thumbnail src={recording.firstDemoSuggestion.thumbnailImageData} alt="" />
-          )}
-          <S.RecordingTitle title={recordingName}>{recordingName}</S.RecordingTitle>
-          <S.RecordingMeta>
-            {recording.createdAt && (
-              <S.MetaText>{new Date(recording.createdAt).toLocaleDateString()}</S.MetaText>
-            )}
-            {recording.status && (
-              <S.StatusBadge status={recording.status}>{recording.status}</S.StatusBadge>
-            )}
-          </S.RecordingMeta>
-        </S.RecordingCard>
-        )})}
-
+          <LibraryCard
+            key={recording._id}
+            name={recordingName}
+            image={recording.firstDemoSuggestion?.thumbnailImageData}
+            date={recording.updatedAt || recording.createdAt}
+            catalog={props.catalog}
+            itemTags={recording.tags}
+            selecting={props.selecting}
+            selected={selected}
+            onSelect={() => props.onToggleSelect(recording._id)}
+            onOpen={() => navigate(`/workspace/${recording.workspaceId}/auto-recording/${recording._id}`)}
+            onToggleTag={(tagId) => props.onToggleTag(recording, tagId)}
+            menuItems={[{
+              label: 'Open',
+              onClick: () => navigate(`/workspace/${recording.workspaceId}/auto-recording/${recording._id}`)
+            }]}
+          />
+        )
+      })}
     </S.Container>
   )
 }
@@ -132,7 +135,7 @@ S.Col = styled(Col)`
 
 S.Container = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 20px;
   align-items: start;
   text-align: left;

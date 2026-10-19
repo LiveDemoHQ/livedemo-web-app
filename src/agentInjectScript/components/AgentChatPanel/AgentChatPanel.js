@@ -1,9 +1,9 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import styled from 'styled-components'
+import styled, { css } from 'styled-components'
 import axios from 'axios'
 import mainColors from '../../../constants/mainColors'
-import { SendOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
-import { isPcmAudio, playPcm } from '../../anamAvatar'
+import { SendOutlined, ArrowUpOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
+import { createPcmCollector, isPcmAudio, playPcm } from '../../anamAvatar'
 
 // Chat column of the split session (§7.4). Welcome message, starter chips,
 // stacked message blocks, composer. Streams the turn over SSE and forwards
@@ -66,13 +66,17 @@ function stopAudio(audioRef) {
 
 // PCM = avatar agent: the face plays it (and mutes its own <video>). Without a
 // live face (e.g. avatar just switched on) play it raw so the visitor still hears it.
+const rawPcm = createPcmCollector()
+
 function playVoice(audioRef, payload, muted, skipTtsRef, onVoiceAudio) {
   if (!isPcmAudio(payload)) return playBase64Audio(audioRef, payload, muted, skipTtsRef)
-  if (skipTtsRef?.current || !payload.audioBase64) return
+  // Muted = the avatar doesn't talk at all (no silent lip-sync)
+  if (muted || skipTtsRef?.current || !payload.audioBase64) return rawPcm.reset()
   if (onVoiceAudio) return onVoiceAudio(payload)
-  if (muted) return
+  const full = rawPcm.push(payload)
+  if (!full) return
   stopAudio(audioRef)
-  audioRef.current = playPcm(payload)
+  audioRef.current = playPcm(full)
 }
 
 function playBase64Audio(audioRef, { audioBase64, mimeType }, muted, skipTtsRef) {
@@ -92,8 +96,9 @@ function playBase64Audio(audioRef, { audioBase64, mimeType }, muted, skipTtsRef)
 }
 
 function AgentChatPanel({
-  agent, chatUrl, ttsUrl, authToken, sessionId, currentDemo, onContentCard, collapsible, muted, speakWelcome,
-  onCaptionChange, onVoiceAudio, onSpeakText, avatar, children,
+  agent, chatUrl, ttsUrl, authToken, sessionId, currentDemo, onContentCard, onAgentAction, collapsible, muted, speakWelcome,
+  onCaptionChange, onVoiceAudio, onSpeakText, onInterrupt, avatar, children,
+  glass, headerActions, composerTools, composerEnd,
 }, ref) {
   const [messages, setMessages] = useState([])
   const [chips, setChips] = useState(agent.starterQuestions || [])
@@ -104,13 +109,19 @@ function AgentChatPanel({
   const scrollRef = useRef(null)
   const audioRef = useRef(null)
   const skipTtsRef = useRef(false)
+  // Counts sent questions; late audio from an earlier turn (the welcome) is dropped
+  const turnRef = useRef(0)
   const welcomeSpokenRef = useRef(false)
   const mutedRef = useRef(muted)
   const onVoiceAudioRef = useRef(onVoiceAudio)
   const onSpeakTextRef = useRef(onSpeakText)
+  const onInterruptRef = useRef(onInterrupt)
+  onInterruptRef.current = onInterrupt
 
+  // Silencing mid-reply stops the avatar; the rest of that reply stays silent after unmute
   useEffect(() => {
     mutedRef.current = muted
+    if (muted) stopSpeaking()
   }, [muted])
 
   useEffect(() => {
@@ -123,7 +134,7 @@ function AgentChatPanel({
 
   // Anam voice: the avatar reads the text itself, no /tts or voice_audio
   const speakText = (text) => {
-    if (onSpeakTextRef.current && !skipTtsRef.current) onSpeakTextRef.current(text)
+    if (onSpeakTextRef.current && !skipTtsRef.current && !mutedRef.current) onSpeakTextRef.current(text)
   }
 
   useEffect(() => {
@@ -138,21 +149,59 @@ function AgentChatPanel({
     welcomeSpokenRef.current = true
     if (onSpeakTextRef.current) return speakText(welcome)
     const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {}
+    const turn = turnRef.current
     axios.post(ttsUrl, { text: welcome }, { headers })
-      .then((res) => playVoice(audioRef, res.data, mutedRef.current, skipTtsRef, onVoiceAudioRef.current))
+      .then((res) => {
+        if (turn === turnRef.current) playVoice(audioRef, res.data, mutedRef.current, skipTtsRef, onVoiceAudioRef.current)
+      })
       .catch(err => console.log('welcome TTS failed', err))
   }, [speakWelcome, agent.voiceEnabled, agent.welcomeMessage, ttsUrl, authToken, onCaptionChange])
 
+  // Stay on the latest line when the column gets shorter (a phone stacks the
+  // demo on top). A reader who scrolled up is left alone.
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    const el = scrollRef.current
+    if (!el) return
+    let stick = true
+
+    function pin() {
+      if (stick) el.scrollTop = el.scrollHeight
+      el.classList.toggle('ld-overflow', el.scrollHeight > el.clientHeight + 1)
+    }
+
+    function onScroll() {
+      stick = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+    }
+
+    pin()
+    el.addEventListener('scroll', onScroll)
+    if (typeof ResizeObserver === 'undefined') {
+      return () => el.removeEventListener('scroll', onScroll)
+    }
+    const observer = new ResizeObserver(pin)
+    observer.observe(el)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      observer.disconnect()
     }
   }, [messages, inFlight])
+
+  // Silences the current reply (avatar + plain audio) for the rest of its turn:
+  // chunks still streaming in are dropped until the next sendMessage.
+  const stopSpeaking = useCallback(() => {
+    skipTtsRef.current = true
+    rawPcm.reset()
+    stopAudio(audioRef)
+    onInterruptRef.current && onInterruptRef.current()
+  }, [])
 
   const sendMessage = useCallback((text, source = 'text') => {
     const message = String(text || '').trim()
     if (!message || inFlight || !sessionId) return false
 
+    stopSpeaking()
+    turnRef.current += 1
+    skipTtsRef.current = false
     setMessages(prev => [...prev, { role: 'user', content: message }])
     setInput('')
     setInFlight(true)
@@ -181,6 +230,9 @@ function AgentChatPanel({
           playVoice(audioRef, data, mutedRef.current, skipTtsRef, onVoiceAudioRef.current)
         } else if (event === 'content_card') {
           onContentCard && onContentCard(data)
+        } else if (event === 'agent_action') {
+          setMessages(prev => [...prev, { role: 'assistant', action: data }])
+          if (data.inline && onAgentAction) onAgentAction(data)
         } else if (event === 'suggestions') {
           setChips(data.suggestions || [])
         } else if (event === 'error') {
@@ -198,27 +250,22 @@ function AgentChatPanel({
       })
 
     return true
-  }, [authToken, chatUrl, currentDemo, inFlight, onCaptionChange, onContentCard, sessionId])
+  }, [authToken, chatUrl, currentDemo, inFlight, onCaptionChange, onContentCard, onAgentAction, sessionId, stopSpeaking])
 
-  const stopSpeaking = useCallback(() => {
-    skipTtsRef.current = true
-    stopAudio(audioRef)
-  }, [])
-
-  const allowSpeaking = useCallback(() => {
-    skipTtsRef.current = false
+  const appendAssistant = useCallback((text) => {
+    setMessages(prev => [...prev, { role: 'assistant', content: text }])
   }, [])
 
   useImperativeHandle(ref, () => ({
     sendMessage,
     stopSpeaking,
-    allowSpeaking,
-  }), [allowSpeaking, sendMessage, stopSpeaking])
+    appendAssistant,
+  }), [sendMessage, stopSpeaking, appendAssistant])
 
   if (collapsed) {
     return (
       <S.Rail>
-        <S.IconButton type="button" onClick={() => setCollapsed(false)} title="Open chat">
+        <S.IconButton $glass={glass} type="button" onClick={() => setCollapsed(false)} title="Open chat">
           <MenuUnfoldOutlined />
         </S.IconButton>
       </S.Rail>
@@ -226,25 +273,34 @@ function AgentChatPanel({
   }
 
   return (
-    <S.Panel>
-      <S.PanelHeader>
-        <S.Brand>
-          <S.BrandDot /> {agent.name || 'AI Demo Agent'}
+    <S.Panel $glass={glass}>
+      <S.PanelHeader $glass={glass}>
+        <S.Brand $glass={glass}>
+          {!glass && <S.BrandDot />} {agent.name || 'AI Demo Agent'}
         </S.Brand>
-        {collapsible && (
-          <S.IconButton type="button" onClick={() => setCollapsed(true)} title="Collapse chat">
-            <MenuFoldOutlined />
-          </S.IconButton>
-        )}
+        <S.HeaderActions>
+          {headerActions}
+          {collapsible && (
+            <S.IconButton $glass={glass} type="button" onClick={() => setCollapsed(true)} title="Collapse chat">
+              <MenuFoldOutlined />
+            </S.IconButton>
+          )}
+        </S.HeaderActions>
       </S.PanelHeader>
 
       {avatar && <S.AvatarSlot>{avatar}</S.AvatarSlot>}
 
-      <S.Messages ref={scrollRef}>
+      <S.Messages $glass={glass} ref={scrollRef}>
         <S.Welcome>{agent.welcomeMessage}</S.Welcome>
 
         {messages.map((message, i) => (
-          message.role === 'user'
+          message.action ? (
+            <S.Chips key={i}>
+              <S.Chip type="button" onClick={() => onAgentAction && onAgentAction(message.action)}>
+                {message.action.type === 'book_meeting' ? 'Book a meeting' : 'Start free trial'}
+              </S.Chip>
+            </S.Chips>
+          ) : message.role === 'user'
             ? <S.UserBubble key={i}>{message.content}</S.UserBubble>
             : <S.AssistantBlock key={i}>{message.content}</S.AssistantBlock>
         ))}
@@ -262,21 +318,32 @@ function AgentChatPanel({
         )}
       </S.Messages>
 
-      <S.Composer
-        onSubmit={(e) => {
-          e.preventDefault()
-          sendMessage(input)
-        }}
-      >
-        <S.Input
-          value={input}
-          disabled={inFlight}
-          placeholder="Ask AI Demo Agent..."
-          onChange={(e) => setInput(e.target.value)}
-        />
-        <S.SendButton type="submit" disabled={inFlight || !input.trim()}>
-          <SendOutlined />
-        </S.SendButton>
+      <S.Composer $glass={glass}>
+        <S.Field $glass={glass}>
+          <S.Input
+            $glass={glass}
+            value={input}
+            disabled={inFlight}
+            placeholder={glass ? 'Ask Agent' : 'Ask AI Demo Agent...'}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              sendMessage(input)
+            }}
+          />
+          {composerTools}
+          <S.SendButton
+            $glass={glass}
+            type="button"
+            disabled={inFlight || !input.trim()}
+            title="Send message"
+            onClick={() => sendMessage(input)}
+          >
+            {glass ? <ArrowUpOutlined /> : <SendOutlined />}
+          </S.SendButton>
+        </S.Field>
+        {composerEnd}
       </S.Composer>
 
       {children}
@@ -286,13 +353,30 @@ function AgentChatPanel({
 
 const S = {
   Panel: styled.div`
-    width: 300px;
-    min-width: 300px;
+    width: ${p => (p.$glass ? 340 : 300)}px;
+    min-width: ${p => (p.$glass ? 340 : 300)}px;
     display: flex;
     flex-direction: column;
-    background: #ffffff;
-    border-right: 1px solid #eeeeee;
+    background: var(--ld-panel-bg, #ffffff);
+    border-right: var(--ld-panel-border, 1px solid #eeeeee);
+    border-radius: var(--ld-panel-radius, 0);
+    overflow: hidden;
     height: 100%;
+    min-height: 0;
+
+    .ld-narrow & {
+      order: 2;
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+      height: auto;
+      border-right: none;
+      border-radius: 0;
+    }
+
+    .ld-narrow.ld-demo-expanded & {
+      flex: 0 0 auto;
+    }
   `,
   Rail: styled.div`
     width: 44px;
@@ -300,23 +384,50 @@ const S = {
     display: flex;
     justify-content: center;
     padding-top: 12px;
-    background: #ffffff;
-    border-right: 1px solid #eeeeee;
+    background: var(--ld-panel-bg, #ffffff);
+    border-right: var(--ld-panel-border, 1px solid #eeeeee);
+    border-radius: var(--ld-panel-radius, 0);
+
+    .ld-narrow & {
+      order: 2;
+      width: 100%;
+      min-width: 0;
+      height: 44px;
+      padding: 0 8px;
+      align-items: center;
+      justify-content: flex-start;
+      border-right: none;
+    }
   `,
   PanelHeader: styled.div`
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 14px 16px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--ld-divider, #f3f4f6);
+
+    ${p => p.$glass && css`
+      padding: 12px 14px;
+      border-bottom: none;
+    `}
+
+    .ld-narrow & {
+      display: none;
+    }
   `,
   Brand: styled.div`
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     font-weight: 600;
-    font-size: 14px;
-    color: #111827;
+    font-size: ${p => (p.$glass ? 20 : 14)}px;
+    letter-spacing: ${p => (p.$glass ? '-0.01em' : 'normal')};
+    color: var(--ld-fg, #111827);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   `,
   BrandDot: styled.span`
     width: 10px;
@@ -325,16 +436,52 @@ const S = {
     background: ${mainColors.primaryColor};
     display: inline-block;
   `,
+  HeaderActions: styled.div`
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+  `,
   IconButton: styled.button`
     border: none;
     background: transparent;
-    color: #6b7280;
+    color: var(--ld-fg-muted, #6b7280);
     cursor: pointer;
     font-size: 15px;
+
+    ${p => p.$glass && css`
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: background-color 150ms, color 150ms;
+
+      &:hover {
+        background: var(--ld-hover-bg);
+        color: var(--ld-fg);
+      }
+    `}
   `,
   AvatarSlot: styled.div`
     flex-shrink: 0;
     padding: 12px 16px 0;
+
+    .ld-narrow & {
+      display: flex;
+      justify-content: center;
+      padding: 8px 14px 0;
+
+      > * {
+        width: min(100%, 168px);
+      }
+    }
+
+    .ld-narrow.ld-demo-expanded & {
+      display: none;
+    }
   `,
   Messages: styled.div`
     flex: 1;
@@ -343,33 +490,75 @@ const S = {
     display: flex;
     flex-direction: column;
     gap: 10px;
+
+    ${p => p.$glass && css`
+      padding: 4px 14px 12px;
+      gap: 13px;
+      mask-image: linear-gradient(transparent 0, #000 36px);
+
+      & > :first-child {
+        margin-top: auto;
+      }
+    `}
+
+    .ld-narrow & {
+      min-height: 0;
+      padding: 8px 16px 12px;
+      gap: 12px;
+      mask-image: none;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      & > :first-child {
+        margin-top: 0;
+      }
+
+      &.ld-overflow {
+        mask-image: linear-gradient(transparent 0, #000 28px);
+      }
+    }
+
+    .ld-narrow.ld-demo-expanded & {
+      display: none;
+    }
   `,
   Welcome: styled.p`
     margin: 0;
     font-size: 14px;
-    color: #111827;
+    color: var(--ld-fg, #111827);
+    text-shadow: var(--ld-text-shadow, none);
     line-height: 1.5;
+
+    .ld-narrow & {
+      font-size: 16px;
+      line-height: 1.45;
+    }
   `,
   UserBubble: styled.div`
     align-self: flex-end;
-    background: #f3f4f6;
-    border-radius: 10px;
+    background: var(--ld-bubble-bg, #f3f4f6);
+    border-radius: var(--ld-bubble-radius, 10px);
     padding: 8px 12px;
-    font-size: 13px;
-    color: #111827;
+    font-size: var(--ld-msg-size, 13px);
+    line-height: var(--ld-msg-lh, normal);
+    color: var(--ld-fg, #111827);
     max-width: 90%;
     white-space: pre-wrap;
   `,
   AssistantBlock: styled.div`
     align-self: flex-start;
-    font-size: 13px;
-    color: #111827;
+    font-size: var(--ld-msg-size, 13px);
+    color: var(--ld-fg, #111827);
+    text-shadow: var(--ld-text-shadow, none);
     line-height: 1.5;
     max-width: 95%;
     white-space: pre-wrap;
   `,
   Typing: styled.div`
-    color: #9ca3af;
+    color: var(--ld-fg-faint, #6b7280);
     font-size: 16px;
   `,
   Chips: styled.div`
@@ -377,47 +566,116 @@ const S = {
     flex-direction: column;
     gap: 8px;
     margin-top: 6px;
+
+    .ld-narrow & {
+      align-items: flex-start;
+    }
   `,
   Chip: styled.button`
     width: 100%;
     text-align: left;
-    border: 1px solid #e5e7eb;
-    background: #ffffff;
-    border-radius: 9px;
+    border: 1px solid var(--ld-chip-border, #e5e7eb);
+    background: var(--ld-chip-bg, #ffffff);
+    border-radius: var(--ld-chip-radius, 9px);
     padding: 12px;
     font-size: 13px;
-    color: #111827;
+    color: var(--ld-fg, #111827);
     cursor: pointer;
 
     &:hover {
       border-color: ${mainColors.primaryColor};
     }
+
+    .ld-narrow & {
+      width: auto;
+      max-width: 100%;
+      border-radius: 999px;
+      padding: 10px 14px;
+    }
   `,
-  Composer: styled.form`
+  Composer: styled.div`
     display: flex;
+    flex-shrink: 0;
     gap: 8px;
     padding: 12px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--ld-divider, #f3f4f6);
+
+    .ld-narrow & {
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+
+    ${p => p.$glass && css`
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+    `}
+  `,
+  // Plain layout: no box, input + send sit straight in the Composer row
+  Field: styled.div`
+    display: contents;
+
+    ${p => p.$glass && css`
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 46px;
+      padding: 7px 7px 7px 8px;
+      box-sizing: border-box;
+      background: var(--ld-input-bg);
+      border: 0.5px solid var(--ld-input-border);
+      border-radius: 23px;
+      box-shadow: var(--ld-input-shadow);
+      backdrop-filter: blur(30px) saturate(200%);
+    `}
   `,
   Input: styled.input`
     flex: 1;
-    border: 1px solid #e5e7eb;
+    min-width: 0;
+    border: 1px solid var(--ld-input-border, #e5e7eb);
+    background: var(--ld-input-bg, #ffffff);
+    color: var(--ld-fg, #111827);
     border-radius: 10px;
     padding: 10px 12px;
     font-size: 13px;
     outline: none;
 
+    &::placeholder {
+      color: var(--ld-placeholder, #757575);
+    }
+
     &:focus {
       border-color: ${mainColors.primaryColor};
     }
+
+    ${p => p.$glass && css`
+      &, &:focus {
+        border: none;
+        background: transparent;
+      }
+      padding: 6px 8px;
+      font-size: 14px;
+    `}
   `,
   SendButton: styled.button`
     border: none;
-    background: ${mainColors.primaryColor};
-    color: #ffffff;
+    background: var(--ld-send-bg, ${mainColors.primaryColor});
+    color: var(--ld-send-fg, #ffffff);
+    box-shadow: var(--ld-send-shadow, none);
     border-radius: 10px;
     width: 38px;
     cursor: pointer;
+
+    ${p => p.$glass && css`
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    `}
 
     &:disabled {
       opacity: 0.5;

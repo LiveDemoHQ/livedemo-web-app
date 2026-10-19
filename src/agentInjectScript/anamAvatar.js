@@ -12,6 +12,42 @@ export function base64ToBytes(base64) {
   return Uint8Array.from(atob(base64), c => c.charCodeAt(0))
 }
 
+// Streamed replies arrive as { final: false } chunks; plain playback needs the
+// whole clip. push() returns the joined payload on the final chunk, else null.
+// Backend cuts chunks on 6-byte boundaries so base64 strings concat cleanly.
+export function createPcmCollector() {
+  let parts = []
+  return {
+    push(payload) {
+      parts.push(payload.audioBase64)
+      if (payload.final === false) return null
+      const audioBase64 = parts.join('')
+      parts = []
+      return { ...payload, audioBase64 }
+    },
+    reset() {
+      parts = []
+    },
+  }
+}
+
+// Autoplay with sound can be refused without a gesture (avatar connects before
+// any click): keep the mouth moving muted, then unmute on the visitor's next
+// click/key — otherwise the face lip-syncs in silence for the whole session.
+export function playAvatarVideo(video, isMuted) {
+  video.play().catch(() => {
+    video.muted = true
+    video.play().catch(() => {})
+    const unmute = () => {
+      document.removeEventListener('pointerdown', unmute, true)
+      document.removeEventListener('keydown', unmute, true)
+      if (!isMuted()) video.muted = false
+    }
+    document.addEventListener('pointerdown', unmute, true)
+    document.addEventListener('keydown', unmute, true)
+  })
+}
+
 // Plain-browser fallback when there is no live avatar. Returns an object with
 // pause() so AgentChatPanel's stopAudio() can stop it like an <audio>.
 export function playPcm({ audioBase64, sampleRate }) {
@@ -50,18 +86,21 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
   let fallback = null
   let mediaStream = null
   const queue = []
+  const fallbackPcm = createPcmCollector()
 
-  function send(bytes) {
+  // Streamed reply: keep one sequence open until the final chunk
+  function send(bytes, final) {
     for (let i = 0; i < bytes.length; i += CHUNK_BYTES) {
       stream.sendAudioChunk(bytes.subarray(i, i + CHUNK_BYTES))
     }
-    stream.endSequence()
+    if (final) stream.endSequence()
   }
 
   function playFallback(payload) {
-    if (muted) return
+    const full = fallbackPcm.push(payload)
+    if (muted || !full) return
     if (fallback) fallback.pause()
-    fallback = playPcm(payload)
+    fallback = playPcm(full)
   }
 
   function talk(text) {
@@ -75,7 +114,7 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
       if (item.text) {
         if (ready) talk(item.text)
       } else if (ready) {
-        send(item.bytes)
+        send(item.bytes, item.payload.final !== false)
       } else {
         playFallback(item.payload)
       }
@@ -98,14 +137,7 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
         const video = document.getElementById(videoId)
         if (!video) return
         mediaStream = video.srcObject
-        // Autoplay with sound can be refused without a gesture — keep the mouth
-        // moving muted rather than showing a frozen frame.
-        if (video.paused) {
-          video.play().catch(() => {
-            video.muted = true
-            video.play().catch(() => {})
-          })
-        }
+        if (video.paused) playAvatarVideo(video, () => muted)
       })
 
       // streamToVideoElement resolves once connecting starts; talk() sent before
@@ -138,7 +170,7 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
     start,
     pushPcm(payload) {
       if (stopped || !payload?.audioBase64) return
-      if (stream) send(base64ToBytes(payload.audioBase64))
+      if (stream) send(base64ToBytes(payload.audioBase64), payload.final !== false)
       else if (failed) playFallback(payload)
       else queue.push({ payload, bytes: base64ToBytes(payload.audioBase64) })
     },
@@ -150,6 +182,7 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
     },
     interrupt() {
       queue.length = 0
+      fallbackPcm.reset()
       if (fallback) {
         fallback.pause()
         fallback = null
@@ -162,10 +195,7 @@ export function createAnamAvatar({ videoId, getSessionToken, mode = 'passthrough
       if (!mediaStream || video.srcObject === mediaStream) return
       video.srcObject = mediaStream
       video.muted = muted
-      video.play().catch(() => {
-        video.muted = true
-        video.play().catch(() => {})
-      })
+      playAvatarVideo(video, () => muted)
     },
     setMuted(value) {
       muted = !!value

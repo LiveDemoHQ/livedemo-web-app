@@ -218,8 +218,11 @@ function HotspotContent({
         prevPositionY = wrapperHeight / 2
     }
 
-    let [finalPositionX, setFinalPositionX] = useState(prevPositionX)
-    let [finalPositionY, setFinalPositionY] = useState(prevPositionY)
+    // Without a previous hotspot, start at the real position — prevPosition* falls
+    // back to screen center and would paint there for one frame before the effect.
+    const hasPrevHotspot = prevHotspotX !== null && prevHotspotX !== undefined && prevHotspotY !== null && prevHotspotY !== undefined && !isInEditor
+    let [finalPositionX, setFinalPositionX] = useState(hasPrevHotspot ? prevPositionX : hotspotPositionX)
+    let [finalPositionY, setFinalPositionY] = useState(hasPrevHotspot ? prevPositionY : hotspotPositionY)
     const isAnimatingRef = useRef(false)
     const [tooltipVisible, setTooltipVisible] = useState(false)
     const tippyInstanceRef = useRef(null)
@@ -273,7 +276,6 @@ function HotspotContent({
 
     // Recalculate flip position when tooltipVisible changes
     useEffect(() => {
-        debugger
         if (tooltipVisible && tippyInstanceRef.current) {
             // Force Tippy to recalculate position
             const tippyInstance = tippyInstanceRef.current
@@ -426,7 +428,32 @@ function HotspotContent({
     }
 
 
-    return <HT.Hotspot
+    const clickRect = view.hotspot.hideBeacon && view.hotspot.clickRect
+    const spotlightRect = view.hotspot.spotlightShadow && view.hotspot.anchorRect
+
+    return <>
+    {spotlightRect && <HT.SpotlightFrame style={{ width: wrapperWidth, height: wrapperHeight }}>
+        <HT.Spotlight
+            style={{
+                left: spotlightRect.left * xPercentage,
+                top: spotlightRect.top * yPercentage,
+                width: spotlightRect.width * xPercentage,
+                height: spotlightRect.height * yPercentage,
+                boxShadow: view.hotspot.spotlightShadow
+            }}
+        />
+    </HT.SpotlightFrame>}
+    {clickRect && <HT.ClickTarget
+        $color={themeButtonBackgroundColor}
+        onClick={isInEditor ? undefined : onClick}
+        style={{
+            left: clickRect.left * xPercentage,
+            top: clickRect.top * yPercentage,
+            width: clickRect.width * xPercentage,
+            height: clickRect.height * yPercentage
+        }}
+    />}
+    <HT.Hotspot
         key={hotspotId}
         id={`hotspot_${hotspotId}`}
         isInEditor={isInEditor}
@@ -449,7 +476,7 @@ function HotspotContent({
             // showOnCreate={isContentEmpty ? false : !tooltipVisible ? false : true}
             showOnCreate={false}
             animation={'shift-away'}
-            offset={[0, -10]}
+            offset={[0, view.hotspot.hideBeacon ? 10 - hotspotSize / 2 : -10]}
             onCreate={(instance) => {
                 tippyInstanceRef.current = instance
             }}
@@ -502,18 +529,40 @@ function HotspotContent({
 
             }
         >
-            <Hotspot
-                color={themeBackgroundColor}
-                height={hotspotSize}
-                width={hotspotSize}
-                onClick={isInEditor ? () => {} : onClick}
-            />
+            {view.hotspot.hideBeacon
+                ? <span id={'hotspot_inner'} style={{ display: 'block', width: hotspotSize, height: hotspotSize, pointerEvents: 'none' }} />
+                : <Hotspot
+                    color={themeBackgroundColor}
+                    height={hotspotSize}
+                    width={hotspotSize}
+                    onClick={isInEditor ? () => {} : onClick}
+                />}
         </Tip>
 
     </HT.Hotspot>
+    </>
 }
 
 const HT = {
+    SpotlightFrame: styled.span`
+        position: absolute;
+        top: 0;
+        left: 0;
+        overflow: hidden;
+        pointer-events: none;
+    `,
+    Spotlight: styled.span`
+        position: absolute;
+        border-radius: 4px;
+    `,
+    ClickTarget: styled.span`
+        position: absolute;
+        box-sizing: border-box;
+        border: 3px solid ${({ $color }) => $color};
+        border-radius: 4px;
+        opacity: 0.8;
+        cursor: pointer;
+    `,
     Tippy: styled(Tippy).withConfig({
         shouldForwardProp: (prop) => prop !== '$themeBackgroundColor',
     })`

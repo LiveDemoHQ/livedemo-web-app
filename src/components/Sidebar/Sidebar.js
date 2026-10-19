@@ -4,6 +4,7 @@ import PropTypes from 'prop-types'
 import { connect } from 'react-redux'
 import { bindActionCreators } from 'redux'
 import Logo from '../../static/images/logo-round.svg'
+import LogoDark from '../../static/images/logo-round-dark.svg'
 //import { Icon, Layout, Menu, Select } from 'antd'
 import { FundOutlined, DeploymentUnitOutlined, SettingOutlined, CreditCardOutlined, LogoutOutlined, BarChartOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons'
 
@@ -681,7 +682,7 @@ class Sidebar extends Component {
                   onClick={() => {
                     this.onSelectItem({ key: 'Dashboard' })
                   }}>
-                  <img style={{ width: '55px', height: '50px' }} src={Logo} alt="" />
+                  <img style={{ width: '55px', height: '50px' }} src={getTheme() === 'light' ? Logo : LogoDark} alt="" />
                 </span>
                 {this.getSelectWorkspaceComp(this.props.workspaces, this.props.currentSelectedWorkspace, this.props.collapsed)}
 

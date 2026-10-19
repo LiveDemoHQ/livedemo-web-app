@@ -444,7 +444,7 @@ const ST = {
       height: 25px;
       font-size: 1.2em;
       background-color: var(--ld-background, #fff);
-      color: #c4cacd;
+      color: #6b7280;
     }
 
 `,
@@ -488,7 +488,7 @@ const ST = {
     }
 
     && svg {
-      fill: #c4cacd;
+      fill: #6b7280;
       width: 100%;
       height: 100%;
     }
@@ -502,7 +502,7 @@ const ST = {
       height: 25px;
       font-size: 1.2em;
       background-color: ${(props) => props.isInputActive ? Colors.primaryColor : '#FFF'};
-      color: ${(props) => props.isInputActive ? '#FFF' : '#c4cacd'};
+      color: ${(props) => props.isInputActive ? '#FFF' : '#6b7280'};
     }
 
     // &&:hover {
@@ -537,7 +537,7 @@ const ST = {
 
 
     &&:hover svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }
@@ -682,7 +682,7 @@ const ST = {
     overflow: hidden;
     text-overflow: ellipsis;
     width: 75%;
-    color: #737373;
+    color: #5c6370;
     height: 32px;
     white-space: nowrap;
 
@@ -842,7 +842,7 @@ const ST = {
     }
 
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }
@@ -907,7 +907,7 @@ const ST = {
       border-radius: 9px;
       width: 30px;
       height: 30px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
 
 
     }

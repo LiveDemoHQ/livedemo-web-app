@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import styled from 'styled-components'
-import '@fontsource/lexend/latin.css'
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 import FormView from "../Form/FormView.js";
 import Form from "../Form/Form.js";
 import FormHubspotV2 from "../Form/FormHubspotV2.js";

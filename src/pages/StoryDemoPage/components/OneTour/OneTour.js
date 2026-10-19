@@ -142,7 +142,7 @@ const O = {
     }
     
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }
@@ -206,7 +206,7 @@ const O = {
       border-radius: 9px;
       width: 30px;
       height: 30px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
 
       
     }

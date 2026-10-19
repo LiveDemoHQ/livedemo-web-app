@@ -86,6 +86,9 @@ const TAB_KEYS = {
   agents: 'agents',
 }
 
+// Agent connect-modal leads have agentId instead of storyId
+const leadSource = (lead) => lead.storyId || lead.agentId || {}
+
 const AnalyticsPage = function ({currentSelectedWorkspace, authData}) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -93,7 +96,10 @@ const AnalyticsPage = function ({currentSelectedWorkspace, authData}) {
 
   const [advanceInsights, setAdvanceInsights] = useState(authData.featureFlags.advanceInsights)
 
-  let [activeTab, setActiveTab] = useState(TAB_KEYS.sessions)
+  // ?agentSession= deep link (webhook / Slack / HubSpot "Replay" links) opens the AI Agents tab
+  const deepLinkSession = new URLSearchParams(location.search).get('agentSession')
+  const deepLinkAgent = new URLSearchParams(location.search).get('agent')
+  let [activeTab, setActiveTab] = useState(deepLinkSession ? TAB_KEYS.agents : TAB_KEYS.sessions)
 
   let [currentViewType, setCurrentViewType] = useState('30D')
   let [isSessionsLoading, setIsSessionsLoading] = useState(true)
@@ -129,12 +135,13 @@ const AnalyticsPage = function ({currentSelectedWorkspace, authData}) {
 
     let finalArray = Object.entries(hourlySessions).reduce((accum, [key, sessions]) => {
       let lineObjProps = {}
-      sessions.forEach(session => {
-        if (!lineObjProps[session.storyId._id]) {
-          lineObjProps[session.storyId._id] = 0
+      sessions.forEach(lead => {
+        const sourceId = leadSource(lead)._id
+        if (!lineObjProps[sourceId]) {
+          lineObjProps[sourceId] = 0
         }
 
-        lineObjProps[session.storyId._id]++
+        lineObjProps[sourceId]++
       })
 
       let createdAt = moment(key, VIEW_TYPES_FORMAT[viewType]).valueOf()
@@ -257,11 +264,12 @@ debugger
 
     let newLeadLines = {}
     leadsData.forEach(lead => {
-      if (!newLeadLines[lead.storyId._id]) {
-        newLeadLines[lead.storyId._id] = {
+      const source = leadSource(lead)
+      if (!newLeadLines[source._id]) {
+        newLeadLines[source._id] = {
           type: 'monotone',
-          dataKey: `${lead.storyId._id}`,
-          storyName: `${lead.storyId.name}`,
+          dataKey: `${source._id}`,
+          storyName: `${source.name}`,
           stroke: `${mainColors.primaryColor}`
         }
       }
@@ -363,6 +371,7 @@ debugger
       return {
 
         name: name,
+        ip: (session.clientIpData && session.clientIpData.ip) || '',
         liveDemoName: session.storyId.name,
         liveDemoId: session.storyId._id,
         sessionId: session._id,
@@ -388,11 +397,17 @@ debugger
         name: name,
         leadName: lead.data && lead.data.name,
         leadEmail: lead.data && lead.data.email,
-        liveDemoName: lead.storyId.name,
-        liveDemoId: lead.storyId._id,
+        liveDemoName: leadSource(lead).name,
+        liveDemoId: leadSource(lead)._id,
+        isAgent: !lead.storyId,
+        leadId: lead._id,
         sessionId: lead.sessionId && lead.sessionId._id ? lead.sessionId._id : '',
         workspaceId: lead.workspaceId,
-        data: JSON.stringify(lead.data || {}),
+        data: JSON.stringify({
+          ...(lead.data || {}),
+          ...(lead.qualified ? { qualified: true } : {}),
+          ...(lead.meetingBookedAt ? { meetingBooked: true } : {})
+        }),
         createdAt: moment(lead.createdAt).format('hh:mm:ss A, D MMMM YYYY'),
       }
 
@@ -580,6 +595,8 @@ debugger
                         tableLeads={tableLeads}
                         leadsLines={leadsLines}
                         currentViewType={currentViewType}
+                        workspaceId={currentSelectedWorkspace && currentSelectedWorkspace._id}
+                        authToken={authData.token}
                       />
                     </TabPane>
                     <TabPane
@@ -591,6 +608,7 @@ debugger
                         workspaceId={currentSelectedWorkspace && currentSelectedWorkspace._id}
                         authToken={authData.token}
                         currentViewType={currentViewType}
+                        openSession={deepLinkSession && deepLinkAgent ? { _id: deepLinkSession, agentId: deepLinkAgent } : null}
                       />
                     </TabPane>
                   </S.Tabs>
@@ -776,6 +794,10 @@ const S = {
     border-radius: 8px;
     margin-bottom: 20px;
 
+    .recharts-cartesian-axis-tick-value,
+    .recharts-label {
+      fill: #4b5563;
+    }
   `,
   SessionsListWrapper: styled.div`
     padding: 20px;
@@ -814,8 +836,8 @@ const S = {
       width: 100%;
       height: 100%;
 
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
 
     /* Hide tabs bar in view-tabs for both v5/v6 */

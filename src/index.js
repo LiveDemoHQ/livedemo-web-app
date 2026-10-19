@@ -14,7 +14,10 @@ import './static/fonts/fonts.scss'
 import './static/base.scss'
 import '@fontsource/roboto-mono';
 
-import "@fontsource/lexend/latin.css"
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 
 
 let hasInitialized = false

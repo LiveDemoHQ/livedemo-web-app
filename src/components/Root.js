@@ -6,7 +6,7 @@ import App from './App';
 import ConfigProvider from 'antd/es/config-provider';
 import 'antd/es/config-provider/style';
 import theme from 'antd/es/theme';
-import mainColors, { getThemePrimary, isDarkTheme, THEME_CHANGE_EVENT } from '../constants/mainColors';
+import mainColors, { antdDarkTheme, getThemePrimary, isDarkTheme, THEME_CHANGE_EVENT } from '../constants/mainColors';
 
 
 const Root = ({ store }) => {
@@ -31,7 +31,9 @@ const Root = ({ store }) => {
           token: {
             fontFamily: mainColors.fontFamily,
             colorPrimary: primary,
+            ...(dark ? antdDarkTheme.token : {}),
           },
+          components: dark ? antdDarkTheme.components : undefined,
         }}>
           <App />
         </ConfigProvider>

@@ -14,7 +14,10 @@ import ScreenPopupTypes from '../../../constants/ScreenPopupTypes.js'
 import { waitForElement } from '../../helpers.js'
 import POINTER_TARGET_MODES from '../../../constants/pointerTargetModes.js'
 import { autoPlacement, computePosition, offset } from '@floating-ui/dom'
-import '@fontsource/lexend/latin.css'
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 import TooltipContent from '../TooltipContent/TooltipContent.js'
 
 function useFullscreenPortalRoot() {
@@ -339,7 +342,7 @@ function TooltipComponent(props) {
 
 
         if(pointerInfo.placement === 'auto') {
-          middleware.push(autoPlacement({ alignment: 'center' }))
+          middleware.push(autoPlacement())
         }
 
         middleware = middleware.concat([offset(10)])

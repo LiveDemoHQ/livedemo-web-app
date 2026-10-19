@@ -48,7 +48,9 @@
     "bundle-inject": "npx webpack-dev-server --config webpack.inject.config.js --progress --mode=development",
     "bundle": "node configEnv.js && npx webpack --progress --mode=production --config webpack.inject.prod.config.js",
     "bundle-agent-inject": "npx webpack-dev-server --config webpack.agent.inject.config.js --progress --mode=development",
-    "bundle-agent": "node configEnv.js && npx webpack --progress --mode=production --config webpack.agent.inject.prod.config.js"
+    "bundle-agent": "node configEnv.js && npx webpack --progress --mode=production --config webpack.agent.inject.prod.config.js",
+    "bundle-embed-inject": "npx webpack-dev-server --config webpack.embed.config.js --progress --mode=development",
+    "bundle-embed": "node configEnv.js && npx webpack --progress --mode=production --config webpack.embed.prod.config.js"
   },
   "dependencies": {
     "@anam-ai/js-sdk": "4.27.1",
@@ -59,7 +61,7 @@
     "@emoji-mart/react": "1.1.1",
     "@emotion/css": "11.9.0",
     "@floating-ui/dom": "1.7.4",
-    "@fontsource/lexend": "4.5.12",
+    "@fontsource/onest": "5.3.1",
     "@fontsource/roboto-mono": "5.2.9",
     "@hello-pangea/dnd": "18.0.1",
     "@popperjs/core": "^2.11.6",

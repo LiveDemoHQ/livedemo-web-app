@@ -26,7 +26,7 @@ const StoryDemosView = memo((props) => {
 
   const cards = useMemo(
     () => generateStoryDemoCards(props.storydemos, props),
-    [props.storydemos, props.onDeleteLiveDemo, props.onCloneLiveDemo, props.isChromeAppAuthorized, props.noDemoLimit]
+    [props.storydemos, props.matchesItem, props.onDeleteLiveDemo, props.onCloneLiveDemo, props.isChromeAppAuthorized, props.noDemoLimit, props.catalog, props.selecting, props.selectedIds]
   )
 
   return (
@@ -187,6 +187,11 @@ function generateStoryDemoCards(storyDemos, props) {
 
       return <S.WorkspacesContainer>
         {storyDemos.map((storyDemo, index) => {
+          // Filter in place: index stays the full-list position, so search can't unlock free-limit cards
+          if (props.matchesItem && !props.matchesItem(storyDemo)) {
+
+            return null
+          }
           const isHidden = !noDemoLimit && index >= FREE_DEMO_LIMIT
           return (
             <StoryDemoCardSwitch
@@ -195,6 +200,11 @@ function generateStoryDemoCards(storyDemos, props) {
               onDeleteLiveDemo={props.onDeleteLiveDemo}
               onCloneLiveDemo={props.onCloneLiveDemo}
               hidden={isHidden}
+              catalog={props.catalog}
+              selecting={props.selecting}
+              selected={(props.selectedIds || []).some((id) => String(id) === String(storyDemo._id))}
+              onToggleSelect={props.onToggleSelect}
+              onToggleTag={props.onToggleTag}
             />
           )
         })}

@@ -221,12 +221,7 @@ function FormView({
 
   const formPanel = (
     <FS.FormPanel
-      as="form"
       autoComplete="on"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onNextHandler()
-      }}
       alignment={alignment}
       hasPreviewImage={hasPreviewImage}
       useSideFormWidth={useSideFormWidth}

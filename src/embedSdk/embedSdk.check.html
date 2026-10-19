@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+    Dev harness for livedemo-embed.js: npm run bundle-embed-inject, then open
+    http://localhost.mine:8082/embedSdk.check.html?agent=<publishedAgentId>&launcher=bubble|pill
+    The agent must be published with "Show on my website" on.
+-->
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LiveDemo embed harness</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+        #log { background: #111; color: #9f9; padding: 12px; border-radius: 8px; min-height: 120px; white-space: pre-wrap; font-size: 13px; }
+        button { margin: 4px 4px 4px 0; padding: 8px 12px; }
+    </style>
+    <script>window.LiveDemo=window.LiveDemo||function(){(LiveDemo.q=LiveDemo.q||[]).push(arguments)}</script>
+    <script>
+        (function () {
+            const params = new URLSearchParams(location.search)
+            const script = document.createElement('script')
+            script.src = './embedSdk.bundle.js'
+            script.async = true
+            script.setAttribute('data-agent-id', params.get('agent') || '')
+            if (params.get('launcher')) script.setAttribute('data-launcher', params.get('launcher'))
+            document.head.appendChild(script)
+        })()
+    </script>
+</head>
+<body>
+    <h1>Acme landing page</h1>
+    <p>Fake customer page. Events from <code>LiveDemo('on', …)</code> are logged below.</p>
+    <button data-livedemo-open>Talk to our demo agent</button>
+    <button data-livedemo-open data-livedemo-question="How does SSO work?">Ask about SSO</button>
+    <div id="spa"></div>
+    <pre id="log"></pre>
+    <script>
+        const log = (...args) => { document.getElementById('log').textContent += args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ') + '\n' }
+        ;['ready', 'open', 'close', 'session', 'lead', 'cta', 'demo'].forEach(event => LiveDemo('on', event, data => log(event, data)))
+        // SPA case: a trigger rendered after the SDK loaded must still work
+        setTimeout(() => {
+            const late = document.createElement('button')
+            late.setAttribute('data-livedemo-open', '')
+            late.textContent = 'Late button (added after load)'
+            document.getElementById('spa').appendChild(late)
+        }, 1500)
+    </script>
+</body>
+</html>

@@ -8,6 +8,8 @@ import Col from 'antd/es/col'
 import Layout from 'antd/es/layout'
 
 import Tabs from 'antd/es/tabs'
+import AntTooltip from 'antd/es/tooltip'
+import 'antd/es/tooltip/style'
 import {CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import moment from 'moment'
 
@@ -196,6 +198,11 @@ const SessionsView = function ({advanceInsights, sessionsData, tableSessions, st
       key: 'name',
       ...addColumnsProps('name', tableSessions),
       width: '15%',
+      render: (name, record) => (
+        <AntTooltip title={record.ip ? `IP: ${record.ip}` : 'IP unknown'}>
+          <span>{name}</span>
+        </AntTooltip>
+      ),
 
     },
     {
@@ -373,8 +380,8 @@ const S = {
       width: 100%;
       height: 100%;
 
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
 
   `,

@@ -86,7 +86,7 @@ const SC = {
     height: 25px;
     width: 45px;
     
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
     
     &:hover {
       cursor: pointer;
@@ -106,7 +106,7 @@ const SC = {
     width: 45px;
     
     && svg path { 
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
     
     && svg {
@@ -133,7 +133,7 @@ const SC = {
     height: 25px;
     width: 45px;
     
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
     
     &:hover {
       cursor: pointer;
@@ -154,7 +154,7 @@ const SC = {
     
 
     && svg path { 
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
     
     && svg {

@@ -10,7 +10,7 @@ import 'antd/es/tooltip/style'
 
 import SessionsView from '../SessionsView/SessionsView'
 
-const DemoView = ({ demo, advanceInsights, sessionsData, tableSessions, storyLines, currentViewType, onBack }) => {
+const DemoView = ({ demo, advanceInsights, sessionsData, tableSessions, storyLines, currentViewType, onBack, backLabel = 'All Demos', metrics: customMetrics, onOpen, children }) => {
   const navigate = useNavigate()
 
   function openDemo() {
@@ -24,7 +24,7 @@ const DemoView = ({ demo, advanceInsights, sessionsData, tableSessions, storyLin
     navigate(`/workspace/${workspaceId}/storydemo/${storyDemoId}`)
   }
 
-  const metrics = [
+  const metrics = customMetrics || [
     {
       icon: MdTouchApp,
       title: 'Total Views',
@@ -80,10 +80,10 @@ const DemoView = ({ demo, advanceInsights, sessionsData, tableSessions, storyLin
         <S.BreadcrumbWrapper>
           <Breadcrumb>
             <Breadcrumb.Item>
-              <S.BreadcrumbLink onClick={onBack}>All Demos</S.BreadcrumbLink>
+              <S.BreadcrumbLink onClick={onBack}>{backLabel}</S.BreadcrumbLink>
             </Breadcrumb.Item>
             <Breadcrumb.Item>
-              <S.BreadcrumbCurrent onClick={openDemo}>{demo.name}</S.BreadcrumbCurrent>
+              <S.BreadcrumbCurrent onClick={onOpen || openDemo}>{demo.name}</S.BreadcrumbCurrent>
             </Breadcrumb.Item>
           </Breadcrumb>
         </S.BreadcrumbWrapper>
@@ -116,13 +116,15 @@ const DemoView = ({ demo, advanceInsights, sessionsData, tableSessions, storyLin
         ))}
       </S.MetricsContainer>
 
-      <SessionsView
-        sessionsData={sessionsData || []}
-        tableSessions={tableSessions || []}
-        storyLines={storyLines || {}}
-        currentViewType={currentViewType || '7D'}
-        advanceInsights={advanceInsights}
-      />
+      {children || (
+        <SessionsView
+          sessionsData={sessionsData || []}
+          tableSessions={tableSessions || []}
+          storyLines={storyLines || {}}
+          currentViewType={currentViewType || '7D'}
+          advanceInsights={advanceInsights}
+        />
+      )}
     </S.Container>
   )
 }
@@ -140,7 +142,7 @@ const S = {
     }
     
     .ant-breadcrumb-separator {
-      color: #8c8c8c;
+      color: #6b7280;
     }
   `,
   BreadcrumbLink: styled.span`

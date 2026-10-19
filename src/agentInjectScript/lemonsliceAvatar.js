@@ -1,4 +1,4 @@
-import { base64ToBytes, playPcm } from './anamAvatar'
+import { base64ToBytes, createPcmCollector, playAvatarVideo, playPcm } from './anamAvatar'
 
 // Talking face via LemonSlice in a LiveKit room. Same interface as
 // createAnamAvatar (passthrough): we stream the ElevenLabs PCM to the avatar
@@ -20,40 +20,50 @@ export function createLemonSliceAvatar({ videoId, getSession, onFailed }) {
   let muted = false
   let fallback = null
   let sending = Promise.resolve()
+  let writer = null
+  // Bumped by interrupt(): sends queued before it are dropped, not written late
+  let epoch = 0
   const mediaStream = new MediaStream()
   const queue = []
+  const fallbackPcm = createPcmCollector()
 
   function playVideo(video) {
     if (video.srcObject !== mediaStream) video.srcObject = mediaStream
     video.muted = muted
-    // Autoplay with sound can be refused without a gesture: keep the mouth moving muted
-    video.play().catch(() => {
-      video.muted = true
-      video.play().catch(() => {})
-    })
+    playAvatarVideo(video, () => muted)
   }
 
-  // One byte stream per reply chunk; closing it tells LemonSlice the audio ended.
-  // Chained so two replies never interleave.
+  // One byte stream per reply, kept open across its { final: false } chunks;
+  // closing it tells LemonSlice the audio ended. Chained so replies never interleave.
   function send(payload) {
     const bytes = base64ToBytes(payload.audioBase64)
+    const sentIn = epoch
     sending = sending.then(async () => {
-      if (stopped) return
-      const writer = await room.localParticipant.streamBytes({
-        name: `AUDIO_${Date.now()}`,
-        topic: AUDIO_TOPIC,
-        destinationIdentities: [avatarIdentity],
-        attributes: { sample_rate: String(payload.sampleRate || SAMPLE_RATE), num_channels: '1' },
-      })
+      if (stopped || sentIn !== epoch) return
+      if (!writer) {
+        writer = await room.localParticipant.streamBytes({
+          name: `AUDIO_${Date.now()}`,
+          topic: AUDIO_TOPIC,
+          destinationIdentities: [avatarIdentity],
+          attributes: { sample_rate: String(payload.sampleRate || SAMPLE_RATE), num_channels: '1' },
+        })
+      }
       await writer.write(bytes)
-      await writer.close()
+      if (payload.final !== false) await closeWriter()
     }).catch(err => console.log('lemonslice audio send failed', err))
   }
 
+  async function closeWriter() {
+    const open = writer
+    writer = null
+    if (open) await open.close()
+  }
+
   function playFallback(payload) {
-    if (muted) return
+    const full = fallbackPcm.push(payload)
+    if (muted || !full) return
     if (fallback) fallback.pause()
-    fallback = playPcm(payload)
+    fallback = playPcm(full)
   }
 
   function flushQueue() {
@@ -126,13 +136,19 @@ export function createLemonSliceAvatar({ videoId, getSession, onFailed }) {
     say() {},
     interrupt() {
       queue.length = 0
+      fallbackPcm.reset()
       if (fallback) {
         fallback.pause()
         fallback = null
       }
       if (ready) {
-        room.localParticipant.performRpc({ destinationIdentity: avatarIdentity, method: RPC_CLEAR_BUFFER, payload: '' })
-          .catch(err => console.log('lemonslice clear_buffer failed', err))
+        epoch++
+        // Close first (its final chunk never comes), then clear what the avatar
+        // already buffered; chained so no older write lands after the clear.
+        sending = sending
+          .then(closeWriter)
+          .then(() => room.localParticipant.performRpc({ destinationIdentity: avatarIdentity, method: RPC_CLEAR_BUFFER, payload: '' }))
+          .catch(err => console.log('lemonslice interrupt failed', err))
       }
     },
     // New <video> with the same id (parent remounted it): hand it the live stream

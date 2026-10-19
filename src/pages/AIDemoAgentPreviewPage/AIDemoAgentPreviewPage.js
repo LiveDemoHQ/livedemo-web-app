@@ -28,6 +28,7 @@ function AIDemoAgentPreviewPage({ authData }) {
   const [agent, setAgent] = useState(null)
   const [notFound, setNotFound] = useState(false)
   const [sessionId, setSessionId] = useState(null)
+  const [recordingDisabled, setRecordingDisabled] = useState(false)
   const [sessionMode, setSessionMode] = useState('published')
   const [sessionApiBase, setSessionApiBase] = useState('')
   const [overlay, setOverlay] = useState(null) // 'connect' | 'how' | null
@@ -38,7 +39,10 @@ function AIDemoAgentPreviewPage({ authData }) {
   function startSession(visitor) {
     if (!sessionApiBase) return Promise.resolve()
     return axios.post(`${sessionApiBase}/session`, { visitor }, authHeaders)
-      .then((res) => setSessionId(res.data._id))
+      .then((res) => {
+        setRecordingDisabled(!!res.data.recordingDisabled)
+        setSessionId(res.data._id)
+      })
       .catch((err) => console.log('session failed', err))
   }
 
@@ -72,8 +76,8 @@ function AIDemoAgentPreviewPage({ authData }) {
         setSessionApiBase(apiBase)
         setAgent(loadedAgent)
 
-        const needsConnect = loadedAgent.visitorCapture && loadedAgent.visitorCapture.enabled
-        const onboarded = !!localStorage.getItem(ONBOARDED_KEY(agentId))
+        // The iframed player shows its own connect form; only the direct-mount preview tab needs it here.
+        const needsConnect = isPreviewTab && loadedAgent.visitorCapture && loadedAgent.visitorCapture.enabled
 
         if (needsConnect) {
           setOverlay('connect')
@@ -83,10 +87,14 @@ function AIDemoAgentPreviewPage({ authData }) {
           // mints its own session — minting here too would double-count.
           if (isPreviewTab) {
             axios.post(`${apiBase}/session`, {}, authHeaders)
-              .then((res) => { if (!cancelled) setSessionId(res.data._id) })
+              .then((res) => {
+                if (cancelled) return
+                setRecordingDisabled(!!res.data.recordingDisabled)
+                setSessionId(res.data._id)
+              })
               .catch((err) => console.log('session failed', err))
           }
-          setOverlay(onboarded ? null : 'how')
+          setOverlay(howOverlay())
         }
       } catch {
         if (!cancelled) setNotFound(true)
@@ -108,10 +116,16 @@ function AIDemoAgentPreviewPage({ authData }) {
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
+  // The iframed player shows its own "how it works" modal (its click unlocks
+  // audio inside the frame). Only the direct-mount preview tab shows it here.
+  function howOverlay() {
+    return isPreviewTab && !localStorage.getItem(ONBOARDED_KEY(agentId)) ? 'how' : null
+  }
+
   function handleConnectSubmit(visitor) {
-    startSession(visitor)
-    const onboarded = !!localStorage.getItem(ONBOARDED_KEY(agentId))
-    setOverlay(onboarded ? null : 'how')
+    // Wait for the session so the iframe mounts once with ?sessionId instead of
+    // reloading (and re-showing its intro) when the id arrives.
+    startSession(visitor).then(() => setOverlay(howOverlay()))
   }
 
   function handleOverlayClose() {
@@ -120,7 +134,8 @@ function AIDemoAgentPreviewPage({ authData }) {
         window.history.back()
         return
       }
-      startSession({})
+      startSession({}).then(() => setOverlay(null))
+      return
     }
     localStorage.setItem(ONBOARDED_KEY(agentId), '1')
     setOverlay(null)
@@ -191,7 +206,10 @@ function AIDemoAgentPreviewPage({ authData }) {
   // preview tab keeps the direct mount — draft agents fail the player's
   // publish gate, and an iframe navigation cannot carry the Bearer token.
   // Workspace-scoped player URL (auth-optional route) — same URL shape everywhere.
-  const playerSrc = `${ENV.STORIES_API}/workspaces/${agent.workspaceId}/agents/${agentId}/player${sessionId ? `?sessionId=${sessionId}` : ''}`
+  const playerQuery = new URLSearchParams()
+  if (sessionId) playerQuery.set('sessionId', sessionId)
+  if (searchParams.get('acct')) playerQuery.set('acct', searchParams.get('acct'))
+  const playerSrc = `${ENV.STORIES_API}/workspaces/${agent.workspaceId}/agents/${agentId}/player${playerQuery.toString() ? `?${playerQuery}` : ''}`
 
   return (
     <S.Page>
@@ -204,6 +222,7 @@ function AIDemoAgentPreviewPage({ authData }) {
                 agent={agent}
                 mode={sessionMode}
                 sessionId={sessionId}
+                recordingDisabled={recordingDisabled}
                 authToken={token}
                 onHangUp={() => setEnded(true)}
                 speakWelcome={!overlay}
@@ -229,7 +248,7 @@ function AIDemoAgentPreviewPage({ authData }) {
             <CloseOutlined />
           </S.OverlayClose>
           {overlay === 'connect' && (
-            <AgentConnectModal visitorCapture={agent.visitorCapture} onSubmit={handleConnectSubmit} />
+            <AgentConnectModal visitorCapture={agent.visitorCapture} onSubmit={handleConnectSubmit} theme={agent.theme} agentName={agent.name} />
           )}
           {overlay === 'how' && (
             <AgentHowItWorksModal onGetStarted={handleGetStarted} />
@@ -248,20 +267,31 @@ const S = {
     display: flex;
     flex-direction: column;
     overflow: auto;
+
+    @media (max-width: 760px) {
+      overflow: hidden;
+    }
   `,
   Header: styled.div`
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     width: 100%;
     padding: 12px 25px;
     border-bottom: 1px solid #e5e7eb;
     background: var(--ld-background, white);
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
+
+    @media (max-width: 760px) {
+      padding: 8px 12px;
+    }
   `,
   HeaderName: styled.p`
     margin: 0;
+    min-width: 0;
+    flex: 1;
     font-size: 1em;
     color: var(--ld-text, #111);
     text-transform: capitalize;
@@ -269,6 +299,11 @@ const S = {
     white-space: nowrap;
     text-overflow: ellipsis;
     max-width: 500px;
+
+    @media (max-width: 760px) {
+      max-width: none;
+      font-size: 14px;
+    }
   `,
   HeaderRight: styled.div`
     display: flex;
@@ -283,11 +318,11 @@ const S = {
     background: none;
     color: var(--ld-text, #111);
     font-size: 1em;
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
     cursor: pointer;
 
     && svg {
-      fill: ${mainColors.primaryColor};
+      fill: ${mainColors.iconColor};
     }
   `,
   EditButton: styled.button`
@@ -295,10 +330,15 @@ const S = {
     background: ${mainColors.primaryColor};
     color: white;
     font-size: 1em;
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
     padding: 7px 20px;
     border-radius: 6px;
     cursor: pointer;
+
+    @media (max-width: 760px) {
+      padding: 6px 12px;
+      font-size: 14px;
+    }
   `,
   Content: styled.div`
     flex: 1;
@@ -306,8 +346,8 @@ const S = {
     width: 100%;
     padding: 40px 80px;
 
-    @media screen and (max-width: 700px) {
-      padding: 10px 10px;
+    @media (max-width: 760px) {
+      padding: 0;
     }
   `,
   Wrapper: styled.div`
@@ -319,8 +359,8 @@ const S = {
     justify-content: flex-start;
     margin: 0 auto;
 
-    @media screen and (max-width: 450px) {
-      width: 98%;
+    @media (max-width: 760px) {
+      width: 100%;
     }
   `,
   Stage: styled.div`
@@ -330,6 +370,12 @@ const S = {
     border-radius: 14px;
     overflow: hidden;
     box-shadow: 0 0 0 1px rgb(17 24 39 / 16%);
+
+    @media (max-width: 760px) {
+      min-height: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
   `,
   Title: styled.h2`
     align-self: flex-start;
@@ -342,7 +388,11 @@ const S = {
     font-size: 1.7em;
     font-weight: 500;
     color: var(--ld-text, #111);
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
+
+    @media (max-width: 760px) {
+      display: none;
+    }
   `,
   CenterWrap: styled.div`
     flex: 1;
@@ -365,6 +415,8 @@ const S = {
     align-items: center;
     justify-content: center;
     z-index: 20;
+    overflow-y: auto;
+    padding: 12px;
   `,
   OverlayClose: styled.button`
     position: fixed;
@@ -382,6 +434,11 @@ const S = {
     align-items: center;
     justify-content: center;
     z-index: 21;
+
+    @media (max-width: 760px) {
+      top: 12px;
+      right: 12px;
+    }
   `,
   CenterCard: styled.div`
     background: #ffffff;
@@ -390,7 +447,7 @@ const S = {
     padding: 40px 56px;
     font-size: 16px;
     color: #111827;
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
   `,
 }
 

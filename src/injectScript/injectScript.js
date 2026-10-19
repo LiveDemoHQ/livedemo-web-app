@@ -5,7 +5,12 @@ import {createRoot} from 'react-dom/client'
 import WalkthroughComponent from './WalkthroughComponent.js'
 import elementPicker from './storyElementPicker.js'
 import ENV from '../config.json'
-import '@fontsource/lexend/latin.css'
+import axios from 'axios'
+import emitPlayerEvent from './playerAnalytics.js'
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 import '@fontsource/roboto-mono';
 
 import './custom.css'
@@ -20,6 +25,13 @@ setDocumentDomain()
 
 window.elementPicker = elementPicker
 
+// Every lead form in the player POSTs here, so one hook covers all form components
+axios.interceptors.response.use((res) => {
+    const match = res.config && res.config.method === 'post' && /\/leads\/forms\/([a-f0-9]{24})/.exec(res.config.url || '')
+    if (match) emitPlayerEvent('livedemo_lead_captured', { form_id: match[1] })
+    return res
+})
+
 function setDocumentDomain() {
 
     try {
@@ -32,13 +44,16 @@ function setDocumentDomain() {
 }
 
 
-// Same breakpoint as WalkthroughComponent's isMobile: no side padding on phones
+// Same breakpoint as WalkthroughComponent's isMobile: no outer chrome on phones
+const MOBILE_MQ = '@media (max-width: 600px)'
+// Background inset goes away on short or narrow viewports so the demo fills the frame
+const NO_BG_PADDING_MQ = '@media (width < 850px), (height < 450px)'
+
 const outerPadding = ({ $paddingPx }) => `
     padding: ${$paddingPx != null && Number.isFinite($paddingPx) ? `${$paddingPx}px` : '24px'};
 
-    @media (max-width: 490px) {
-        padding-left: 0;
-        padding-right: 0;
+    ${NO_BG_PADDING_MQ} {
+        padding: 0;
     }
 `
 
@@ -56,6 +71,10 @@ function setupReact() {
             &&&&:fullscreen {
                 background: none;
             }
+
+            ${MOBILE_MQ} {
+                background: none;
+            }
         `,
         WallpaperLayer: styled.div`
             position: absolute;
@@ -68,6 +87,10 @@ function setupReact() {
             transition: opacity 0.35s ease;
             ${({ $blur }) =>
                 $blur > 0 ? `filter: blur(${$blur}px);` : ''}
+
+            ${MOBILE_MQ} {
+                display: none;
+            }
         `,
         ContentLayer: styled.div`
             position: relative;
@@ -86,6 +109,10 @@ function setupReact() {
             ${outerPadding}
 
             &&&&:fullscreen {
+                background: none;
+            }
+
+            ${MOBILE_MQ} {
                 background: none;
             }
         `
@@ -168,6 +195,8 @@ function setupReact() {
 
 
     const container = document.getElementById('reactInjectTourApp')
+
+    emitPlayerEvent('livedemo_demo_view', {})
 
     const root = createRoot(container) // createRoot(container!) if you use TypeScript
     const outerBg = resolveStoryDemoOuterBackground(storyDemo)

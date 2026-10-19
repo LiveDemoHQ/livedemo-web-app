@@ -2,8 +2,12 @@ import React from 'react'
 import styled, { css, keyframes } from 'styled-components'
 import Colors from '../../../../../constants/mainColors.js'
 import ButtonEffects from '../../../../../constants/ButtonEffects.js'
-import '@fontsource/lexend/latin.css'
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 import { getPopupButtonColors, getStoryTheme } from '../../../../helpers.js'
+import emitPlayerEvent from '../../../../playerAnalytics.js'
 import {
   getPopupButtonProgressWidth,
   getPopupButtonGlowRingColor,
@@ -75,7 +79,11 @@ function PopupButton({
     let gotoType = popupButton && popupButton.gotoType
     if (gotoType === GOTO_TYPES.next) return onNext && onNext()
     if (gotoType === GOTO_TYPES.screen) return changeToScreen && changeToScreen(popupButton.gotoScreen)
-    if (gotoType === GOTO_TYPES.website) window.open(popupButton.gotoWebsite, '_blank')
+    if (gotoType === GOTO_TYPES.website) {
+
+      emitPlayerEvent('livedemo_cta_click', { url: popupButton.gotoWebsite })
+      window.open(popupButton.gotoWebsite, '_blank')
+    }
   }
 
   return (

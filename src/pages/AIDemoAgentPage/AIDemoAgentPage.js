@@ -6,28 +6,42 @@ import axios from 'axios'
 import moment from 'moment'
 import Button from 'antd/es/button'
 import Input from 'antd/es/input'
+import Modal from 'antd/es/modal'
+import Select from 'antd/es/select'
 import Switch from 'antd/es/switch'
 import Tabs from 'antd/es/tabs'
 import 'antd/es/button/style'
 import 'antd/es/input/style'
+import 'antd/es/modal/style'
+import 'antd/es/select/style'
 import 'antd/es/switch/style'
 import 'antd/es/tabs/style'
 import { UndoOutlined, RedoOutlined, ShareAltOutlined, ExportOutlined } from '@ant-design/icons'
 import { toast } from 'react-hot-toast'
+import Tippy from '@tippyjs/react'
+import 'tippy.js/dist/tippy.css'
+import 'tippy.js/animations/scale.css'
 
 import * as ENV from '../../config.json'
+import AgentShareDropdown from '../../components/ShareDropdown/AgentShareDropdown'
 import mainColors from '../../constants/mainColors'
 import Spinner from '../../components/Spinner/Spinner'
 import { showErrorsForResponse } from '../../utils/helperFunctions'
 import KnowledgeTab from './components/KnowledgeTab/KnowledgeTab'
 import DemosTab from './components/DemosTab/DemosTab'
 import PersonaTab from './components/PersonaTab/PersonaTab'
+import SummarySettings from './components/SummarySettings/SummarySettings'
 import AgentSessionLayout from '../../agentInjectScript/AgentSessionLayout'
+import { AGENT_THEME_OPTIONS } from '../../agentInjectScript/agentThemes'
 
 // AI Demo Agent editor (§5). Same chrome idea as StoryDemoPage (header + left
 // tabs + right live preview) but a new, small page: no Redux tree, no
 // WalkthroughComponent — the right pane is the shared AgentSessionLayout in
 // editor mode.
+
+// Only the GET returns embed.lastSeen ("Installed on"); write responses would wipe it
+const withLastSeen = updated => prev => ({ ...updated, embed: { ...updated.embed, lastSeen: prev?.embed?.lastSeen } })
+
 function AIDemoAgentPage({ authData }) {
   const { workspaceId, agentId } = useParams()
   const token = authData.token
@@ -45,6 +59,7 @@ function AIDemoAgentPage({ authData }) {
   const [sessionId, setSessionId] = useState(null)
   const [name, setName] = useState('')
   const pollRef = useRef(null)
+  const clipPollRef = useRef(null)
 
   const loadAgent = useCallback(() => {
     return axios.get(base, authHeaders).then((res) => {
@@ -111,6 +126,23 @@ function AIDemoAgentPage({ authData }) {
     }
   }, [sources, loadSources])
 
+  // Same for LemonSlice idle clips being recorded (~30s each)
+  useEffect(() => {
+    const busy = (lemonsliceAvatars || []).some(a => a.clipStatus === 'pending')
+    if (busy && !clipPollRef.current) {
+      clipPollRef.current = setInterval(() => loadLemonsliceAvatars().catch(() => {}), 4000)
+    } else if (!busy && clipPollRef.current) {
+      clearInterval(clipPollRef.current)
+      clipPollRef.current = null
+    }
+    return () => {
+      if (clipPollRef.current) {
+        clearInterval(clipPollRef.current)
+        clipPollRef.current = null
+      }
+    }
+  }, [lemonsliceAvatars, loadLemonsliceAvatars])
+
   const reloadAfterHistoryJump = useCallback(() => {
     return Promise.all([loadAgent(), loadSources(), loadHistory()])
   }, [loadAgent, loadSources, loadHistory])
@@ -153,7 +185,7 @@ function AIDemoAgentPage({ authData }) {
   function patchAgent(updates) {
     return axios.patch(base, updates, authHeaders)
       .then((res) => {
-        setAgent(res.data)
+        setAgent(withLastSeen(res.data))
         loadHistory().catch(() => {})
         return res.data
       })
@@ -163,9 +195,13 @@ function AIDemoAgentPage({ authData }) {
       })
   }
 
+  // Preview-image picker: published stories the agent may show (empty allowedDemoIds = all)
+  const allowedIds = (agent.allowedDemoIds || []).map(String)
+  const shareDemos = stories.filter(s => s.isPublished && (!allowedIds.length || allowedIds.includes(String(s._id))))
+
   function setPublished(isPublished) {
     return axios.post(`${base}/publish`, { isPublished }, authHeaders)
-      .then((res) => setAgent(res.data))
+      .then((res) => setAgent(withLastSeen(res.data)))
       .catch(showErrorsForResponse)
   }
 
@@ -186,6 +222,12 @@ function AIDemoAgentPage({ authData }) {
             .then(() => loadSources()).catch(showErrorsForResponse)}
           onReindexAll={() => axios.post(`${base}/knowledge/reindex`, {}, authHeaders)
             .then(() => loadSources()).catch(showErrorsForResponse)}
+          onPreview={(sourceId) => axios.get(`${base}/knowledge/${sourceId}/preview`, authHeaders)
+            .then(res => res.data)}
+          onLoadGaps={(days) => axios.get(`${base}/knowledge-gaps?days=${days}`, authHeaders)
+            .then(res => res.data)}
+          onDraftFaq={(question) => axios.post(`${base}/knowledge-gaps/draft`, { question }, authHeaders)
+            .then(res => res.data)}
         />
       ),
     },
@@ -241,28 +283,58 @@ function AIDemoAgentPage({ authData }) {
             .then(() => Promise.all([loadLemonsliceAvatars(), loadAgent()]))
             .then(() => toast.success('Avatar deleted'))
             .catch(showErrorsForResponse)}
+          onGenerateLemonsliceClip={(avatarId) => axios.post(`${ENV.STORIES_API}/workspaces/${workspaceId}/lemonslice-avatars/${avatarId}/clip`, {}, authHeaders)
+            .then(() => loadLemonsliceAvatars())
+            .catch(showErrorsForResponse)}
           anamVoices={anamVoices}
           onSave={(updates) => patchAgent(updates).then(() => toast.success('Persona saved'))}
         />
       ),
     },
     {
-      key: 'history',
-      label: 'History',
+      key: 'settings',
+      label: 'Settings',
       children: (
         <S.HistoryList>
+          <SummarySettings
+            agent={agent}
+            workspaceId={workspaceId}
+            token={token}
+            base={base}
+            onSave={patchAgent}
+          />
+          <S.SectionTitle htmlFor="agent-theme">Theme</S.SectionTitle>
+          <Select
+            id="agent-theme"
+            value={agent.theme || 'light'}
+            options={AGENT_THEME_OPTIONS}
+            onChange={(theme) => patchAgent({ theme }).then(() => toast.success('Theme saved'))}
+          />
+          <S.SectionTitle as="h4">History</S.SectionTitle>
           {history.revisions.length === 0 && <S.Muted>No edits yet.</S.Muted>}
-          {history.revisions.map((rev) => (
-            <S.HistoryRow
-              key={rev._id}
-              onClick={() => axios.post(`${base}/history/${rev._id}/revert`, {}, authHeaders)
-                .then(reloadAfterHistoryJump)
-                .catch(showErrorsForResponse)}
-            >
-              <span>{rev.actionLabel || 'edit'}</span>
-              <S.Muted>{moment(rev.createdAt).fromNow()}</S.Muted>
-            </S.HistoryRow>
-          ))}
+          <S.HistoryScroll>
+            {history.revisions.map((rev) => (
+              <S.HistoryRow key={rev._id}>
+                <span>{rev.actionLabel || 'edit'}</span>
+                <S.HistoryMeta>
+                  <S.Muted>{moment(rev.createdAt).fromNow()}</S.Muted>
+                  <Button
+                    size="small"
+                    onClick={() => Modal.confirm({
+                      title: 'Revert to this point in history?',
+                      content: `This will restore the agent to its state at "${rev.actionLabel || 'edit'}" (${moment(rev.createdAt).format('lll')}).`,
+                      okText: 'Revert',
+                      onOk: () => axios.post(`${base}/history/${rev._id}/revert`, {}, authHeaders)
+                        .then(reloadAfterHistoryJump)
+                        .catch(showErrorsForResponse),
+                    })}
+                  >
+                    Revert
+                  </Button>
+                </S.HistoryMeta>
+              </S.HistoryRow>
+            ))}
+          </S.HistoryScroll>
         </S.HistoryList>
       ),
     },
@@ -287,15 +359,33 @@ function AIDemoAgentPage({ authData }) {
           >
             Preview
           </Button>
-          <Button
-            icon={<ShareAltOutlined />}
-            onClick={() => {
-              navigator.clipboard.writeText(`${ENV.SERVER_URL}/agents/${agentId}`)
-                .then(() => toast.success('Agent link copied'))
+          <S.ShareTippy
+            zIndex={9999}
+            arrow={false}
+            trigger="click"
+            animation="scale"
+            offset={[0, 5]}
+            interactive={true}
+            placement="bottom"
+            popperOptions={{
+              modifiers: [{ name: 'flip', options: { fallbackPlacements: ['top', 'right', 'left', 'bottom'] } }],
             }}
+            content={(
+              <AgentShareDropdown
+                agent={agent}
+                workspaceId={workspaceId}
+                demos={shareDemos}
+                patchAgent={patchAgent}
+                setPublished={setPublished}
+                onAgentUpdate={(updated) => {
+                  setAgent(withLastSeen(updated))
+                  loadHistory().catch(() => {})
+                }}
+              />
+            )}
           >
-            Share
-          </Button>
+            <Button icon={<ShareAltOutlined />}>Share</Button>
+          </S.ShareTippy>
           <S.PublishWrap>
             <span>{agent.isPublished ? 'Published' : 'Draft'}</span>
             <Switch checked={agent.isPublished} onChange={setPublished} />
@@ -321,14 +411,18 @@ function AIDemoAgentPage({ authData }) {
 }
 
 const S = {
+  // Same transparent box as StoryDemoPage's share Tippy; the dropdown draws its own card
+  ShareTippy: styled(Tippy)`
+    background: none !important;
+  `,
   Page: styled.div`
     display: flex;
     flex-direction: column;
     height: 100%;
     width: 100%;
-    background: #ffffff;
-    border-top: 1.6px solid ${mainColors.primaryColor};
-    border-left: 1.6px solid ${mainColors.primaryColor};
+    background: var(--ld-background, #ffffff);
+    border-top: 1.6px solid var(--ld-frame, #1070ff);
+    border-left: 1.6px solid var(--ld-frame, #1070ff);
     border-top-left-radius: 18px;
     overflow: hidden;
   `,
@@ -338,7 +432,13 @@ const S = {
     justify-content: space-between;
     gap: 16px;
     padding: 12px 20px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--ld-border, #f0f0f0);
+
+    @media (max-width: 800px) {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+    }
   `,
   NameInput: styled(Input)`
     && {
@@ -348,13 +448,20 @@ const S = {
       border: 1px solid transparent;
 
       &:hover, &:focus {
-        border-color: #e5e7eb;
+        border-color: var(--ld-border, #e5e7eb);
+      }
+    }
+
+    @media (max-width: 800px) {
+      && {
+        max-width: 46vw;
       }
     }
   `,
   HeaderRight: styled.div`
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
   `,
   PublishWrap: styled.div`
@@ -363,49 +470,83 @@ const S = {
     gap: 8px;
     margin-left: 8px;
     font-size: 13px;
-    color: #374151;
+    color: var(--ld-text, #374151);
   `,
   Body: styled.div`
     display: flex;
     flex: 1;
     min-height: 0;
+
+    @media (max-width: 800px) {
+      flex-direction: column;
+    }
   `,
   LeftColumn: styled.div`
     width: 380px;
     min-width: 320px;
-    border-right: 1px solid #f0f0f0;
+    border-right: 1px solid var(--ld-border, #f0f0f0);
     padding: 8px 16px;
     overflow-y: auto;
+
+    @media (max-width: 800px) {
+      width: 100%;
+      min-width: 0;
+      max-height: 42%;
+      border-right: none;
+      border-bottom: 1px solid var(--ld-border, #f0f0f0);
+    }
   `,
   RightColumn: styled.div`
     flex: 1;
     padding: 12px;
-    background: #f5f6f8;
+    background: var(--ld-surface, #f5f6f8);
     min-width: 0;
+    min-height: 0;
+
+    @media (max-width: 800px) {
+      padding: 0;
+    }
   `,
   HistoryList: styled.div`
     display: flex;
     flex-direction: column;
     gap: 4px;
   `,
-  HistoryRow: styled.button`
+  HistoryRow: styled.div`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border: none;
-    background: transparent;
     padding: 8px 10px;
     border-radius: 8px;
     font-size: 13px;
-    cursor: pointer;
-    text-align: left;
 
     &:hover {
-      background: #f3f4f6;
+      background: var(--ld-surface, #f3f4f6);
     }
   `,
+  HistoryMeta: styled.div`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  `,
+  SectionTitle: styled.label`
+    margin: 16px 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ld-text, #111827);
+  `,
+  HistoryScroll: styled.div`
+    max-height: 400px;
+    overflow-y: auto;
+  `,
+  SettingLabel: styled.label`
+    margin: 12px 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ld-text, #374151);
+  `,
   Muted: styled.span`
-    color: #9ca3af;
+    color: var(--ld-text-muted, #5c6370);
     font-size: 12px;
   `,
   SpinnerWrapper: styled.div`

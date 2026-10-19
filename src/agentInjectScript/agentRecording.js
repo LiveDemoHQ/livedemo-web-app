@@ -20,8 +20,8 @@ export function startAgentRecording(url, headers = {}) {
     events = []
     axios.post(url, { events: batch }, { headers })
       .catch(err => {
-        // 429 = per-IP or per-session cap: the server will reject every later flush too
-        if (err.response?.status === 429) stop()
+        // 429 = per-IP or per-session cap, 403 = IP excluded by the workspace: every later flush fails too
+        if (err.response?.status === 429 || err.response?.status === 403) stop()
         else console.log('agent recording upload failed', err)
       })
   }

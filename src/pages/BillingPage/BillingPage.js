@@ -795,7 +795,7 @@ const U = {
   StatusText: styled.span`
     font-size: 0.8125rem;
     font-weight: 600;
-    color: ${p => p.$enabled ? '#16a34a' : '#6b7280'};
+    color: ${p => p.$enabled ? '#15803d' : '#4b5563'};
   `,
   AutoPayCancelBtn: styled.button`
     background: #dc2626;
@@ -854,7 +854,7 @@ const U = {
       border-radius: 9px;
       width: 25px;
       height: 25px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   InnerMemberText: styled.p`
@@ -941,7 +941,7 @@ const U = {
     justify-content: center;
 
     &:disabled {
-      color: #c4cacd;
+      color: #9ca3af;
       cursor: not-allowed;
       background: var(--ld-background, #f5f7fa);
     }
@@ -978,7 +978,7 @@ const U = {
     }
 
     &:disabled {
-      color: #c4cacd;
+      color: #9ca3af;
       cursor: not-allowed;
       text-decoration: none;
     }
@@ -1045,7 +1045,7 @@ const U = {
       border-radius: 9px;
       width: 30px;
       height: 30px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
 
       
     }
@@ -1062,7 +1062,7 @@ const U = {
   HeaderName: styled.p`
     font-size: 16px;
     font-weight: 550;
-    color: #c4cacd;
+    color: #5c6370;
     display: inline-block;
     margin: 0px;
     
@@ -1085,7 +1085,7 @@ const U = {
     line-height: 1;
   `,
   BillingToggleLabel: styled.span`
-    color: ${({ active }) => (active ? Colors.primaryText : '#c4cacd')};
+    color: ${({ active }) => (active ? Colors.primaryText : '#6b7280')};
     font-weight: ${({ active }) => (active ? 600 : 400)};
     transition: color 0.2s, font-weight 0.2s;
     user-select: none;
@@ -1169,8 +1169,8 @@ const S = {
       width: 100%;
       height: 100%;
 
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
     
 `,

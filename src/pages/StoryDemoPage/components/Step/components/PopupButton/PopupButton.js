@@ -337,7 +337,7 @@ const S = {
     width: 45px;
 
     && svg path {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
 
     && svg {
@@ -491,7 +491,7 @@ const S = {
     height: 25px;
     width: 45px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
 
     &:hover {
       cursor: pointer;

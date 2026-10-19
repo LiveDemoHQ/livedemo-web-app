@@ -1,206 +1,160 @@
+import React, { useState } from 'react'
 import styled, { keyframes } from 'styled-components'
-import React from 'react'
-import ForgotPassword from '../../components/ForgotPassword/ForgotPassword'
-import Header from './components/Header/Header'
-//import { Col, Row } from 'antd'
-
-import Col from 'antd/es/col'
-import Row from 'antd/es/row'
-import {useNavigate} from 'react-router-dom'
-
-
-import MainColors from '../../constants/mainColors'
+import { Link, useNavigate } from 'react-router-dom'
+import isEmail from 'validator/lib/isEmail'
+import CONFIG from '../../config'
+import Colors from '../../constants/mainColors'
+import Logo from '../../static/images/logo-round.svg'
+import ErrorBoundary from '../../components/utilComponents/HOCs/ErrorBoundary'
+import { LoginStyles as L } from '../LoginPage/LoginPage'
+import { showErrorsForResponse } from '../../utils/helperFunctions'
+import axios from '../../utils/axiosInstance'
 
 function ForgotPasswordPage() {
   const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [sentTo, setSentTo] = useState('')
 
+  function onSubmit() {
+    const trimmed = email.trim()
+    if (!isEmail(trimmed)) {
+
+      setError('Please enter a valid email address')
+      return
+    }
+    setError('')
+    setIsLoading(true)
+
+    return axios.post('/users/forgotPassword', { email: trimmed })
+      .then(() => setSentTo(trimmed))
+      .catch(showErrorsForResponse)
+      .finally(() => setIsLoading(false))
+  }
 
   return (
-    <S.HomePage>
-      <Header/>
+    <ErrorBoundary>
+      <L.MainWrapper>
 
-      <S.Title>
-        <S.Login  onClick={() => {
-          navigate('/login')
-        }} className={'login'}>Login</S.Login>
-        <S.Splitter className={'splitter'}></S.Splitter>
-        <S.Register onClick={() => {
-          navigate('/register')
-        }} className={'register'}>Register</S.Register>
-      </S.Title>
-      <S.Main>
-        <S.Row type={'flex'} justify={'center'}>
-          <S.ColLogin xs={24} sm={9} lg={9}>
-            <ForgotPassword/>
-          </S.ColLogin>
-        </S.Row>
-      </S.Main>
+        <L.LeftSide>
+          <L.MessageContainer>
+            <L.LogoContainer onClick={() => window.open(CONFIG.LANDING_URL, '_self')}>
+              <L.Logo src={Logo}/>
+              <L.LogoText>LiveDemo</L.LogoText>
+            </L.LogoContainer>
 
-    </S.HomePage>
+            <L.Title>
+              Locked out? <span>We've got you.</span>
+            </L.Title>
+
+            <L.Splitter/>
+
+            <L.Subtitle>
+              Enter the email you use for LiveDemo and we'll send you a secure link to choose a new password.
+              For your security, the link works once and expires after 1 hour.
+            </L.Subtitle>
+          </L.MessageContainer>
+        </L.LeftSide>
+
+        <L.RightSide>
+          <L.Modal__Container>
+            <L.Modal>
+              {sentTo ? (
+                <S.Step key="sent">
+                  <S.SuccessIcon>✓</S.SuccessIcon>
+                  <L.FormHeader>
+                    <L.FormTitle>Check your email</L.FormTitle>
+                    <L.FormSubtitle>
+                      If an account exists for <S.Email>{sentTo}</S.Email>, you'll get a reset link shortly.
+                      Don't forget to check your spam folder.
+                    </L.FormSubtitle>
+                  </L.FormHeader>
+
+                  <L.LoginButton type={'Primary'} onClick={() => navigate('/login')}>
+                    Back to log in
+                  </L.LoginButton>
+
+                  <L.BottomText>
+                    Didn't get it? <L.Link onClick={() => setSentTo('')}>Try again</L.Link>
+                  </L.BottomText>
+                </S.Step>
+              ) : (
+                <S.Step key="form">
+                  <L.FormHeader>
+                    <L.FormTitle>Forgot your password?</L.FormTitle>
+                    <L.FormSubtitle>We'll email you a link to reset it</L.FormSubtitle>
+                  </L.FormHeader>
+
+                  <L.InputGroup>
+                    <L.Label>Email address</L.Label>
+                    <L.StyledInput
+                      size="large"
+                      type={'email'}
+                      autoFocus
+                      autoComplete="email"
+                      placeholder="name@company.com"
+                      style={error ? { borderColor: '#dc2626' } : undefined}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onPressEnter={onSubmit}
+                    />
+                    {error && <S.Error role="alert">{error}</S.Error>}
+                  </L.InputGroup>
+
+                  <L.LoginButton type={'Primary'} loading={isLoading} onClick={onSubmit}>
+                    Send reset link
+                    <L.LoginButtonIcon type={'arrow-right'}/>
+                  </L.LoginButton>
+
+                  <L.BottomText>
+                    Remembered it? <L.Link as={Link} to="/login">Back to log in</L.Link>
+                  </L.BottomText>
+                </S.Step>
+              )}
+            </L.Modal>
+          </L.Modal__Container>
+        </L.RightSide>
+
+      </L.MainWrapper>
+    </ErrorBoundary>
   )
 }
 
 export default ForgotPasswordPage
 
-const A = {
-  blueGreenGradient: keyframes`
-      0%{background-position:57% 0%}
-      50%{background-position:44% 100%}
-      100%{background-position:57% 0%}
-  `
-}
+// Opacity only: a translate would overflow the Modal and flash its scrollbar
+const fade = keyframes`
+  from { opacity: 0; }
+  to { opacity: 1; }
+`
 
 const S = {
-  Title: styled.h1`
-    //background: ${MainColors.primaryColor};
-    //border: 2px solid white;
-    //border-radius: 14px;
-    display: flex;
-    justify-content: space-evenly;
-    transition: all 0.4s ease-in-out;
-    
-    &:hover {
-      .splitter {
-        visibility: visible;    
-        margin-left: 0px; 
-        margin-right: 0; 
-        //width: 5px;
-        height: 0;
-        background: white;
-        width: 1px;
-            transition: all 0.4s ease-in-out;
-
-      }
-    }
-    align-items: center;
-    width: 200px;
-    height: 48px;
-    position: relative;
-    margin: 0 auto;
-    font-family: "Oxygen-Bold", sans-serif;
-    text-align: center;
+  Step: styled(L.Content)`
+    animation: ${fade} 0.35s ease-out;
+  `,
+  SuccessIcon: styled.div`
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, ${Colors.primaryColor} 0%, #409ff8 100%);
     color: white;
-    font-size: 1.4rem;
-  `,
-  Login: styled.span`
-      border-top-left-radius: 14px;
-      border-bottom-left-radius: 14px;
-      border: 2px solid white;
-      border-right-width: 0px;
-      padding: 5px;
-      flex-grow: 1;
-      color: white;
-      &:hover {
-        background: white;
-        color: ${MainColors.primaryColor};
-        cursor: pointer;
-        transition: all 0.4s ease-in-out;
-      
-      }
-      transition: all 0.4s ease-in-out;
-  `,
-  Splitter: styled.span`
-    
-    padding: 0px; 
-    transition: all 1s ease-in-out;
-    //margin: 5px;
-    margin-left: 13px;
-    margin-right: 13px; 
-    width: 1px;
-    height: 140%;
-    background: white;
-    visibility: visible;
-
-
-`,
-  Register: styled.span`
-          border-top-right-radius: 14px;
-      border-bottom-right-radius: 14px;
-      border: 2px solid white;
-      border-left-width: 0px;
-      padding: 5px;
-      flex-grow: 1;
-      &:hover {
-        background: white;
-        color: ${MainColors.primaryColor};
-        cursor: pointer;
-            transition: all 1s ease-in-out;
-
-      }
-          transition: all 1s ease-in-out;
-
-
-`,
-  Main: styled.main`
-    color: ${MainColors.App.HomePage.inputText};
     display: flex;
-    //align-items: space-between;
-    
-    width: 100%;
-    padding: 0;
-    height: 80%;  
-    margin-top: 25px;
-`,
-
-  HomePage: styled.div`
-    padding-top: 80px;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-    background: linear-gradient(180deg, ${MainColors.primaryColor}, ${MainColors.secondaryColor});
-    // animation: ${A.blueGreenGradient} 17s ease infinite;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: bold;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 20px rgba(16, 112, 255, 0.3);
   `,
-  Row: styled(Row)`
-    margin: 0 auto;
-    width: 80%;
-    //background: rgba(57,191,233,0.8);
-    border-top-left-radius: 350px;
-    border-top-right-radius: 75px;
-    height: 80%;
+  Email: styled.strong`
+    color: #111;
+    word-break: break-all;
   `,
-  Col: styled(Col)`
-    &.ant-col-9 {
-      font-size: 20px;
-      display: flex;
-      justify-content: center;
-      padding: 10px 20px;
-      background:  ${MainColors.App.HomePage.formBackground}; 
-      border-radius: 4px;
-      box-shadow: 0 10px 20px -12px rgba(0,0,0,.42), 0 3px 20px 0 rgba(0,0,0,.12), 0 8px 10px -5px rgba(0,0,0,.2), 0 -12px 63px -10px rgba(255, 255, 255, 0.72);
-      height: 450px;
-   }
-  `,
-  ColLogin: styled(Col)`
-    &.ant-col-9 {
-      color: ${MainColors.App.HomePage.inputText};
-      display: flex;
-      justify-content: center;
-      //padding: 10px 0px 10px 50px;
-      background: linear-gradient(180deg, #ffffff, ${MainColors.fourthColor});
-      border-radius: 4px;
-      box-shadow: 0 10px 20px -12px rgba(0,0,0,.42), 0 3px 20px 0 rgba(0,0,0,.12), 0 8px 10px -5px rgba(0,0,0,.2), 0 -12px 63px -10px rgba(255, 255, 255, 0.72);
-      height: 100%;
-      //border-bottom-right-radius: 2000px;
-      //border-bottom-left-radius: 0px;
-      //border-top-left-radius: 6000px;
-
-   }
-   &.ant-col-xs-24 {
-      color: ${MainColors.App.HomePage.inputText};
-      display: flex;
-      justify-content: center;
-      
-      //padding: 10px 0px 10px 50px;
-      background: linear-gradient(180deg, #ffffff, ${MainColors.fourthColor});
-      border-radius: 4px;
-      box-shadow: 0 10px 20px -12px rgba(0,0,0,.42), 0 3px 20px 0 rgba(0,0,0,.12), 0 8px 10px -5px rgba(0,0,0,.2), 0 -12px 63px -10px rgba(255, 255, 255, 0.72);
-      height: 100%;
-      //border-bottom-right-radius: 2000px;
-      //border-bottom-left-radius: 0px;
-      //border-top-left-radius: 6000px;
-
-   }
+  Error: styled.span`
+    display: block;
+    font-size: 0.8em;
+    color: #dc2626;
+    margin-top: 4px;
   `
 }

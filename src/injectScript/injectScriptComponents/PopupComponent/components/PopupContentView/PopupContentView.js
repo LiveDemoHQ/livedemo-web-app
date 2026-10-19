@@ -112,7 +112,7 @@ const C = {
         justify-content: flex-start;
         align-items: flex-start;
         width: 50%;
-        height: 100%;
+        height: 95%;
         padding: 7% 0px 0px 35px;
         flex-shrink: 0;
         z-index: 1;
@@ -243,6 +243,9 @@ const C = {
         margin: 0;
         padding-left: 10px;
         overflow: hidden;
+
+
+
         width: 85%;
         font-weight: 300;
         white-space: normal !important;
@@ -260,10 +263,15 @@ const C = {
         && li {
             margin: 0;
             white-space: normal !important;
-            overflow: visible !important;
+            overflow: hidden !important;
             text-overflow: clip !important;
             overflow-wrap: break-word;
             word-break: break-word;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
+
+            display: -webkit-box;
         }
 
         @media (max-height: 235px) {

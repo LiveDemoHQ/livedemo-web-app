@@ -1526,9 +1526,18 @@ const StoryDemoPage = ({
   let [isLoading, setIsLoading] = useState(false)
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
+  const [viewportTick, setViewportTick] = useState(0)
 
+  // Browser zoom changes the viewport in CSS px, so rescale the panels and re-measure the preview
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    let lastWidth = window.innerWidth
+    const handleResize = () => {
+      const ratio = window.innerWidth / lastWidth
+      lastWidth = window.innerWidth
+      setIsMobile(window.innerWidth < 768)
+      setIframeWidth(w => w * ratio)
+      setViewportTick(t => t + 1)
+    }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
@@ -1620,7 +1629,7 @@ const StoryDemoPage = ({
       iframeScaleY.current = (rectWrapper.height / tabHeight)
     }
 
-  }, [walkthroughElementRef, walkthroughElementRef.current, currentStoryDemo])
+  }, [walkthroughElementRef, walkthroughElementRef.current, currentStoryDemo, viewportTick, tabsWidth])
 
   function changeIframeStep(storyDemo, authData, currentStepInternal = currentStepIndex) {
 
@@ -2151,7 +2160,7 @@ const StoryDemoPage = ({
 
   useEffect(() => {
     setTabsWidth((window.innerWidth - iframeWidth) - sidebarLength)
-  }, [collapsed])
+  }, [collapsed, iframeWidth])
 
   // useEffect(() => {
   //
@@ -2521,6 +2530,7 @@ const StoryDemoPage = ({
 
                             textStyles={{
                               fontSize: '1.1em',
+                              fontWeight: 500,
                               color: Colors.primaryText,
                             }}
                             buttonStyles={{
@@ -2548,6 +2558,7 @@ const StoryDemoPage = ({
 
                         textStyles={{
                           fontSize: '1.1em',
+                          fontWeight: 500,
                           color: 'white'
                         }}
                         buttonStyles={{
@@ -2696,8 +2707,8 @@ const S = {
       width: 100%;
       height: 100%;
 
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
 
   `,
@@ -2971,7 +2982,7 @@ const S = {
     height: 15px;
     width: 15px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   Toolbar__EditIcon: styled(Icon)`
     height: 100%;
@@ -2980,7 +2991,7 @@ const S = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
         //fill: ${({isDisabled}) => isDisabled ? '#000' : '#111'};
     }
 
@@ -2992,7 +3003,7 @@ const S = {
     width: 15px;
 
       // fill: ${({isDisabled}) => isDisabled ? '#ccc' : '#fff'};
-    fill: ${Colors.primaryColor}
+    fill: ${Colors.iconColor}
 
       // cursor: ${({isDisabled}) => isDisabled ? 'not-allowed' : 'pointer'};
 
@@ -3012,7 +3023,7 @@ const S = {
     height: 100%;
     width: 100%;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   Toolbar__IconTooltipText: styled.p`
     margin: 0px;
@@ -3185,7 +3196,7 @@ const S = {
     && h1,
     && p {
       margin: 0;
-      font-family: ${Colors.fontFamilyLexend};
+      font-family: ${Colors.fontFamilyOnest};
     }
 
     //margin-right: 85px;
@@ -3204,7 +3215,7 @@ const S = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   Tippy: styled(Tippy)`

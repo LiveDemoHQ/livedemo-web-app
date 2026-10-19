@@ -46,6 +46,7 @@ import mainColors from '../../../../constants/mainColors'
 
 import ENV from '../../../../config'
 import ImagesTab from '../../../StoryDemoPage/components/Library/components/ImagesTab/ImagesTab'
+import SummaryEmailsList from '../../../../components/SummaryEmails/SummaryEmailsList'
 
 const { confirm } = Modal
 
@@ -69,7 +70,8 @@ const TAB_KEYS = {
   leads: 'leads',
 }
 
-const LeadsView = function ({ leadsData, tableLeads, leadsLines, currentViewType }) {
+const LeadsView = function ({ leadsData, tableLeads, leadsLines, currentViewType, workspaceId, authToken }) {
+  const [emailsLead, setEmailsLead] = useState(null)
 
   function convertToCSV(objArray) {
     let array = typeof objArray != 'object' ? JSON.parse(objArray) : objArray;
@@ -148,7 +150,7 @@ const LeadsView = function ({ leadsData, tableLeads, leadsLines, currentViewType
         }
 
         return (
-          <Link to={`/workspace/${workspaceId}/storydemo/${liveDemoId}`}>
+          <Link to={`/workspace/${workspaceId}/${record.isAgent ? 'aidemoagent' : 'storydemo'}/${liveDemoId}`}>
             {liveDemoName}
           </Link>
         )
@@ -156,6 +158,13 @@ const LeadsView = function ({ leadsData, tableLeads, leadsLines, currentViewType
     },
     { title: 'Capture Date', dataIndex: 'createdAt', key: 'createdAt' },
     { title: 'Data', dataIndex: 'data', key: 'data' },
+    {
+      title: 'Emails',
+      key: 'emails',
+      render: (record) => record.isAgent && record.leadId
+        ? <Button size="small" onClick={() => setEmailsLead(record)}>Emails sent</Button>
+        : null,
+    },
   ]
 
   function exportToFile(leadsTable, fileTitle) {
@@ -257,6 +266,23 @@ const LeadsView = function ({ leadsData, tableLeads, leadsLines, currentViewType
             />
 
           </S.SessionsListWrapper>
+
+      <Modal
+        open={!!emailsLead}
+        title={`Emails sent to ${emailsLead ? emailsLead.leadEmail || emailsLead.leadName || 'lead' : ''}`}
+        footer={null}
+        destroyOnHidden
+        onCancel={() => setEmailsLead(null)}
+      >
+        {emailsLead && (
+          <SummaryEmailsList
+            workspaceId={workspaceId}
+            token={authToken}
+            query={{ leadId: emailsLead.leadId }}
+            emptyText="No emails sent to this lead."
+          />
+        )}
+      </Modal>
     </React.Fragment>
   )
 }
@@ -300,6 +326,10 @@ const S = {
     border-radius: 8px;
     margin-bottom: 20px;
 
+    .recharts-cartesian-axis-tick-value,
+    .recharts-label {
+      fill: #4b5563;
+    }
   `,
   SessionsListWrapper: styled.div`
     padding: 20px;
@@ -339,8 +369,8 @@ const S = {
       width: 100%;
       height: 100%;
       
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
     
 `,

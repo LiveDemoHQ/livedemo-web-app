@@ -32,6 +32,7 @@ const Misc = ({workspaceId, storyDemo, authData, reloadStoryDemo}) => {
   const [isOmniBarDisabled, setIsOmniBarDisabled] = useState((storyDemo.custom.misc && storyDemo.custom.misc.isOmniBarDisabled) || false)
   const [isLiveDemoWatermarkEnabled, setIsLiveDemoWatermarkEnabled] = useState((storyDemo.custom.misc && storyDemo.custom.misc.isLiveDemoWatermarkEnabled) || false)
   const [isTabsEnabled, setIsTabsEnabled] = useState((storyDemo.custom.misc && storyDemo.custom.misc.isTabsEnabled) || false)
+  const [customCursor, setCustomCursor] = useState((storyDemo.custom.misc && storyDemo.custom.misc.customCursor) || false)
 
 
   // function onSave(workspaceId, storyDemo, isActive, imageUrlUpdate, personName, text, authData) {
@@ -43,7 +44,8 @@ const Misc = ({workspaceId, storyDemo, authData, reloadStoryDemo}) => {
       confettiOnLastStep: sendConfetti,
       isOmniBarDisabled: isOmniBarDisabled,
       isLiveDemoWatermarkEnabled: isLiveDemoWatermarkEnabled,
-      isTabsEnabled: isTabsEnabled
+      isTabsEnabled: isTabsEnabled,
+      customCursor
     }, {
       headers: {
         Authorization: `Bearer ${authData.token}`
@@ -119,6 +121,16 @@ const Misc = ({workspaceId, storyDemo, authData, reloadStoryDemo}) => {
                   setIsTabsEnabled(checked)
                 }}/>
                 <TH.Text>Enable/disable step navigation tabs placed at the bottom of the screen</TH.Text>
+
+              </TH.TextAndButton>
+              <TH.TextTitle>Custom cursor</TH.TextTitle>
+
+              <TH.TextAndButton>
+                <TH.CheckBox checked={customCursor} onChange={(checked) => {
+
+                  setCustomCursor(checked)
+                }}/>
+                <TH.Text>Large arrow cursor that turns into a hand over clickable spots</TH.Text>
 
               </TH.TextAndButton>
               <TH.SectionTitleRow>
@@ -342,7 +354,7 @@ const TH = {
       cursor: pointer;
     }
 
-    border: 1px solid ${Colors.primaryColor};
+    border: 1px solid ${Colors.cardBorderColor};
   `
 }
 

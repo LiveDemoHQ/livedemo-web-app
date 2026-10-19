@@ -469,8 +469,6 @@ const HT = {
   Hotspot: styled.span`
     && {
       opacity: ${props => props.show ? '1' : '0'};
-      //cursor: pointer;
-      cursor: ${({ isInEditor }) => isInEditor ? 'move' : 'cursor'};
       transition: ${props => props.isMoving ? 'none' : '0.4s ease-in-out'};
       position: absolute;
       user-select: ${({ isInEditor }) => isInEditor ? 'none' : 'auto'};
@@ -483,7 +481,10 @@ const HT = {
       transform: translate(${(props) => props.frameX}px, ${(props) => props.frameY}px);
       transform-origin: center;
 
-
+      /* Drag starts only on the rings svg (setupDragging), not the tooltip */
+      #hotspot_inner svg {
+        cursor: ${({ isInEditor }) => isInEditor ? 'move' : 'auto'};
+      }
 
       .tippy-box {
         -webkit-font-smoothing: antialiased !important;

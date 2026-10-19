@@ -60,6 +60,7 @@ export function registerWithEmailAndPassword(email, password, fullName, browserS
     })
       .then(function (response) {
 
+        if (window.gtag) window.gtag('event', 'sign_up', { method: 'email' })
 
         dispatch({
           type: types.UPDATE_AUTH_DATA,

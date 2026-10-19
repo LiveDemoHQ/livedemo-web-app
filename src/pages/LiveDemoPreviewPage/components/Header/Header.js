@@ -212,7 +212,7 @@ const S = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${mainColors.primaryColor};
+      fill: ${mainColors.iconColor};
     }
   `,
   Breadcrumbs: styled.div`
@@ -263,7 +263,7 @@ const S = {
       && h1,
       && p {
         margin: 0;
-        font-family: ${mainColors.fontFamilyLexend};
+        font-family: ${mainColors.fontFamilyOnest};
 
       }
 

@@ -25,6 +25,7 @@ import { createLink, deleteLink, getLinks, updateLink } from "../../utils/storyH
 import EditLink from './components/EditLink'
 import CreateLink from './components/CreateLink'
 import TippyPremium from '../TippyPremium/TippyPremium'
+import useShareOrigin from '../../utils/shareOrigin.js'
 
 // const {TabPane} = Tabs // Removed - deprecated in Ant Design v6, use items prop instead
 
@@ -39,10 +40,58 @@ const SECOND_VIEWS = {
   'editLink': 'editLink',
 }
 
+// Shared with AgentShareDropdown
+export function copyToClipboard(textToCopy) {
+  // navigator clipboard api needs a secure context (https)
+  if (navigator.clipboard && window.isSecureContext) {
+    // navigator clipboard api method'
+    return navigator.clipboard.writeText(textToCopy);
+  } else {
+    // text area method
+    let textArea = document.createElement("textarea");
+    textArea.value = textToCopy;
+    // make the textarea out of viewport
+    textArea.style.position = "fixed";
+    textArea.style.left = "-999999px";
+    textArea.style.top = "-999999px";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    return new Promise((res, rej) => {
+      // here the magic happens
+      document.execCommand('copy') ? res() : rej();
+      textArea.remove();
+    });
+  }
+}
+
+export function showCopiedNotification() {
+  toast(
+    <SD.CopiedWrapper>
+      <SD.CopiedImg />
+      <SD.CopiedText>Copied to clipboard</SD.CopiedText>
+    </SD.CopiedWrapper>, {
+    duration: 2500,
+    position: 'top-center',
+    // Styling
+    style: {
+      borderRadius: '25px',
+      background: Colors.toastBackground,
+      color: '#fff',
+    },
+    className: '',
+
+    ariaProps: {
+      role: 'status',
+      'aria-live': 'polite',
+    },
+  })
+}
 
 const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPublished, authData, actions, isOpen }) => {
 
   let featureFlags = authData.featureFlags
+  const origin = useShareOrigin()
 
   let [isLoading, setIsLoading] = useState(false)
   let [demoHasLoaded, setDemoHasLoaded] = useState(liveDemo && liveDemo.content)
@@ -121,53 +170,6 @@ const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPub
       .then(res => res.data)
   }
 
-  function copyToClipboard(textToCopy) {
-    // navigator clipboard api needs a secure context (https)
-    if (navigator.clipboard && window.isSecureContext) {
-      // navigator clipboard api method'
-      return navigator.clipboard.writeText(textToCopy);
-    } else {
-      // text area method
-      let textArea = document.createElement("textarea");
-      textArea.value = textToCopy;
-      // make the textarea out of viewport
-      textArea.style.position = "fixed";
-      textArea.style.left = "-999999px";
-      textArea.style.top = "-999999px";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      return new Promise((res, rej) => {
-        // here the magic happens
-        document.execCommand('copy') ? res() : rej();
-        textArea.remove();
-      });
-    }
-  }
-
-  function showCopiedNotification() {
-    toast(
-      <SD.CopiedWrapper>
-        <SD.CopiedImg />
-        <SD.CopiedText>Copied to clipboard</SD.CopiedText>
-      </SD.CopiedWrapper>, {
-      duration: 2500,
-      position: 'top-center',
-      // Styling
-      style: {
-        borderRadius: '25px',
-        background: Colors.toastBackground,
-        color: '#fff',
-      },
-      className: '',
-
-      ariaProps: {
-        role: 'status',
-        'aria-live': 'polite',
-      },
-    })
-  }
-
   function onCopyLink(value) {
 
     copyToClipboard(value)
@@ -178,7 +180,7 @@ const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPub
 
 
     let embedCode = `<div style="position: relative; padding-bottom: calc(${(liveDemo.tabInfo.height / liveDemo.tabInfo.width) * 100}% + 41px); height: 0;">\n` +
-      `                <iframe src="${ENV.STORIES_API}/workspaces/${workspaceId}/stories/${storyId}/preview?step=1&embed" frameBorder="0" loading="lazy"\n` +
+      `                <iframe src="${origin === ENV.SERVER_URL ? `${ENV.STORIES_API}/workspaces/${workspaceId}/stories/${storyId}/preview?step=1&embed` : `${origin}/livedemos/${storyId}?step=1`}" frameBorder="0" loading="lazy"\n` +
       '                        webkitallowfullscreen mozallowfullscreen allowFullScreen\n' +
       '                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 6px;"></iframe>\n' +
       '              </div>'
@@ -189,7 +191,7 @@ const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPub
 
   function onCopyTwitterLink() {
 
-    let embedCode = `${ENV.SERVER_URL}/livedemos/${storyId}`
+    let embedCode = `${origin}/livedemos/${storyId}`
 
     copyToClipboard(embedCode)
     showCopiedNotification()
@@ -366,7 +368,7 @@ const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPub
                       <IconTextButton
                         loading={false}
                         onClick={() => {
-                          let linkString = `${ENV.SERVER_URL}/livedemos/${storyId}/links/${link._id}`
+                          let linkString = `${origin}/livedemos/${storyId}/links/${link._id}`
                           onCopyLink(linkString)
                         }}
                         img={null}
@@ -574,13 +576,13 @@ const ShareDropdown = ({ storyId, workspaceId, liveDemo, isPublished, onSetIsPub
             }}
             disabled={true}
             readonly
-            value={`${ENV.SERVER_URL}/livedemos/${storyId}`} />
+            value={`${origin}/livedemos/${storyId}`} />
           <SD.CopyButtonWrapper>
 
             <IconTextButton
               loading={false}
               onClick={() => {
-                onCopyLink(`${ENV.SERVER_URL}/livedemos/${storyId}`)
+                onCopyLink(`${origin}/livedemos/${storyId}`)
               }}
               img={null}
               text={'Copy link'}
@@ -878,13 +880,21 @@ const SD = {
     color: var(--ld-text, #111);
   `,
   Wrapper: styled.div`
-    width: 385px;
+    width: 445px;
     height: auto;
     border-radius: 6px;
     border: 1px solid var(--ld-border, #e5e7eb);
     background: var(--ld-surface, #fefefe);
     box-shadow: 0 0 #0000, 0 0 #0000, 0px 0px 0px 1px rgba(17, 24, 39, .12), 0px 2px 2px -2px rgba(17, 24, 39, .03), 0px 4px 4px rgba(17, 24, 39, .03), 0px 8px 8px rgba(17, 24, 39, .03), 0px 16px 16px rgba(17, 24, 39, .03);
     transform: translate(-100px, 0px);
+
+    && :is(p, button, input) {
+      font-weight: 500;
+    }
+
+    && h1 {
+      font-weight: 600;
+    }
   `,
   Row: styled.div`
     position: relative;
@@ -1000,7 +1010,7 @@ const SD = {
   WebsiteImage: styled(MdWebAsset)`
     width: 35px;
     height: 35px;
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   TwitterImage: styled(Icon)`
     width: 35px;
@@ -1009,23 +1019,23 @@ const SD = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   VideoImage: styled(MdSmartDisplay)`
     width: 35px;
     height: 35px;
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   GifImage: styled(MdGif)`
     width: 35px;
     height: 35px;
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   GifBoxImage: styled(MdOutlineGifBox)`
     width: 35px;
     height: 35px;
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   CopiedWrapper: styled.div`
     display: flex;
@@ -1067,5 +1077,7 @@ function mapDispatchToProps(dispatch) {
   }
 }
 
+
+export { SD }
 
 export default connect(mapStateToProps, mapDispatchToProps)(ShareDropdown)

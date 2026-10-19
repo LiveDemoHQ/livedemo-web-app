@@ -248,7 +248,7 @@ const S = {
     }
     
     && svg {
-      fill: ${Colors.primaryColor}
+      fill: ${Colors.iconColor}
       width: 100%;
       height: 100%;
     }

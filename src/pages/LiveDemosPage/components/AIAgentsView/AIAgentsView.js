@@ -1,23 +1,34 @@
 import React from 'react'
 import styled from 'styled-components'
 import { useNavigate } from 'react-router-dom'
-import Button from 'antd/es/button'
-import Card from 'antd/es/card'
 import Modal from 'antd/es/modal'
 import Switch from 'antd/es/switch'
-import 'antd/es/button/style'
-import 'antd/es/card/style'
 import 'antd/es/modal/style'
 import 'antd/es/switch/style'
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import mainColors from '../../../../constants/mainColors'
 import Spinner from '../../../../components/Spinner/Spinner'
+import { copyToClipboard, showCopiedNotification } from '../../../../components/ShareDropdown/ShareDropdown.js'
+import LibraryCard from '../DemoTags/LibraryCard.js'
+import useShareOrigin from '../../../../utils/shareOrigin.js'
 
 const { confirm } = Modal
 
 // Card grid for the AI Agents tab (§5.1). Click opens the agent editor.
-function AIAgentsView({ agents, workspaceId, onCreate, onDelete, onSetPublished }) {
+function AIAgentsView({
+  agents,
+  workspaceId,
+  onCreate,
+  onDelete,
+  onSetPublished,
+  catalog,
+  selecting,
+  selectedIds,
+  onToggleSelect,
+  onToggleTag
+}) {
   const navigate = useNavigate()
+  const origin = useShareOrigin()
 
   if (agents === null) {
     return <S.SpinnerWrapper><Spinner /></S.SpinnerWrapper>
@@ -31,43 +42,52 @@ function AIAgentsView({ agents, workspaceId, onCreate, onDelete, onSetPublished 
       </S.CreateCard>
 
       {agents.map((agent) => (
-        <S.AgentCard
+        <LibraryCard
           key={agent._id}
-          hoverable
-          onClick={() => navigate(`/workspace/${workspaceId}/aidemoagent/${agent._id}`)}
-          cover={
-            agent.avatarUrl
-              ? <S.Avatar src={agent.avatarUrl} alt="" />
-              : <S.AvatarPlaceholder>{(agent.name || 'A')[0].toUpperCase()}</S.AvatarPlaceholder>
-          }
-        >
-          <S.CardName>{agent.name || 'Untitled agent'}</S.CardName>
-          <S.CardFooter onClick={(e) => e.stopPropagation()}>
-            <S.PublishWrap>
+          name={agent.name || 'Untitled agent'}
+          image={agent.avatarUrl}
+          date={agent.updatedAt || agent.createdAt}
+          catalog={catalog}
+          itemTags={agent.tags}
+          selecting={selecting}
+          selected={(selectedIds || []).some((id) => String(id) === String(agent._id))}
+          onSelect={() => onToggleSelect(agent._id)}
+          onOpen={() => navigate(`/workspace/${workspaceId}/aidemoagent/${agent._id}`)}
+          onCopyLink={() => {
+            copyToClipboard(`${origin}/agents/${agent._id}`)
+            showCopiedNotification()
+          }}
+          onToggleTag={(tagId) => onToggleTag(agent, tagId)}
+          footer={(
+            <S.Publish onClick={(e) => e.stopPropagation()}>
               <Switch
                 size="small"
-                checked={agent.isPublished}
+                checked={!!agent.isPublished}
                 onChange={(checked) => onSetPublished(agent, checked)}
               />
-              <S.PublishLabel>{agent.isPublished ? 'Published' : 'Draft'}</S.PublishLabel>
-            </S.PublishWrap>
-            <Button
-              type="text"
-              danger
-              size="small"
-              icon={<DeleteOutlined />}
-              onClick={() => {
+              <span>{agent.isPublished ? 'Published' : 'Draft'}</span>
+            </S.Publish>
+          )}
+          menuItems={[
+            {
+              label: 'Open',
+              onClick: () => navigate(`/workspace/${workspaceId}/aidemoagent/${agent._id}`)
+            },
+            {
+              label: 'Delete',
+              danger: true,
+              onClick: () => {
                 confirm({
                   title: `Are you sure you want to delete "${agent.name}"?`,
                   okText: 'Confirm',
                   okButtonProps: { danger: true },
                   cancelText: 'Cancel',
-                  onOk: () => onDelete(agent),
+                  onOk: () => onDelete(agent)
                 })
-              }}
-            />
-          </S.CardFooter>
-        </S.AgentCard>
+              }
+            }
+          ]}
+        />
       ))}
     </S.Grid>
   )
@@ -76,9 +96,10 @@ function AIAgentsView({ agents, workspaceId, onCreate, onDelete, onSetPublished 
 const S = {
   Grid: styled.div`
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
-    padding: 20px 30px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 20px;
+    align-items: start;
+    margin-top: 20px;
   `,
   CreateCard: styled.button`
     display: flex;
@@ -86,10 +107,10 @@ const S = {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 210px;
+    min-height: 220px;
     border: 2px dashed #d1d5db;
     border-radius: 12px;
-    background: transparent;
+    background: ${mainColors.surfaceColor};
     color: ${mainColors.primaryColor};
     font-size: 14px;
     cursor: pointer;
@@ -98,54 +119,13 @@ const S = {
       border-color: ${mainColors.primaryColor};
     }
   `,
-  AgentCard: styled(Card)`
-    && {
-      border-radius: 12px;
-      overflow: hidden;
-
-    }
-
-    && .ant-card-body {
-      padding: 12px 14px;
-    }
-  `,
-  Avatar: styled.img`
-    height: 120px;
-    object-fit: cover;
-  `,
-  AvatarPlaceholder: styled.div`
-    height: 120px;
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, ${mainColors.primaryColor} 0%, ${mainColors.primaryColorDarker} 100%);
-    color: white;
-    font-size: 2.5rem;
-    font-weight: 600;
-    text-transform: uppercase;
-  `,
-  CardName: styled.div`
-    font-size: 14px;
-    font-weight: 600;
-    color: #111827;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  `,
-  CardFooter: styled.div`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 10px;
-  `,
-  PublishWrap: styled.div`
-    display: flex;
+  Publish: styled.span`
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-  `,
-  PublishLabel: styled.span`
+    flex-shrink: 0;
     font-size: 12px;
-    color: #6b7280;
+    color: #4b5563;
   `,
   SpinnerWrapper: styled.div`
     display: flex;

@@ -235,7 +235,7 @@ const T = {
       border-radius: 9px;
       width: 30px;
       height: 30px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
 
       
     }

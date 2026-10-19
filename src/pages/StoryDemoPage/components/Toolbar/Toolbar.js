@@ -544,7 +544,7 @@ const TB = {
     height: 15px;
     width: 15px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   Toolbar__EditIcon: styled(Icon)`
     height: 100%;
@@ -553,7 +553,7 @@ const TB = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
         //fill: ${({ isDisabled }) => isDisabled ? '#000' : '#111'};
     }
 
@@ -565,7 +565,7 @@ const TB = {
     width: 15px;
 
       // fill: ${({ isDisabled }) => isDisabled ? '#ccc' : '#fff'};
-    fill: ${Colors.primaryColor}
+    fill: ${Colors.iconColor}
 
       // cursor: ${({ isDisabled }) => isDisabled ? 'not-allowed' : 'pointer'};
 
@@ -585,7 +585,7 @@ const TB = {
     height: 100%;
     width: 100%;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
   `,
   Toolbar__IconTooltipText: styled.p`
     margin: 0px;

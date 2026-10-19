@@ -13,7 +13,10 @@ import Colors from '../../../constants/mainColors.js'
 import STEP_VIEW_TYPES from '../../../constants/StepViewTypes.js'
 import POPUP_VIEW_TYPES from '../../../constants/PopupViewTypes.js'
 import FormView from '../Form/FormView.js'
-import '@fontsource/lexend/latin.css'
+import '@fontsource/onest/latin-400'
+import '@fontsource/onest/latin-500'
+import '@fontsource/onest/latin-600'
+import '@fontsource/onest/latin-700'
 
 function TooltipContent(props) {
     let {
@@ -129,7 +132,6 @@ function TooltipContent(props) {
     let hoverGlow = isHoverGlowEnabled(theme)
     let useNextArrow = getFooterButtons(theme) === FooterButtons.nextArrow
 
-debugger
     return <TC.WrapperInner
         $hoverGlow={hoverGlow}
         $showFooter={showFooter}

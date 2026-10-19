@@ -37,18 +37,6 @@ function getGradient(name, darkness = 1) {
   return `linear-gradient(135deg, ${c1} 0%, ${c2} 50%, ${c3} 100%)`
 }
 
-function formatRelativeTime(dateString) {
-  if (!dateString) return ''
-  const diff = Date.now() - new Date(dateString).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `Updated ${mins || 1} minute${mins !== 1 ? 's' : ''} ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `Updated ${hours} hour${hours !== 1 ? 's' : ''} ago`
-  const days = Math.floor(hours / 24)
-  return `Updated ${days} day${days !== 1 ? 's' : ''} ago`
-}
-
-
 const WorkspacesView = (props) => {
   const navigate = useNavigate()
   const hasWorskpaces = props.workspaces && props.workspaces.length > 0
@@ -233,7 +221,6 @@ function generateWorkspaceCards(workspaces, props, navigate) {
             </S.CardCover>
             <S.CardBody>
               <S.CardName>{workspace.name}</S.CardName>
-              <S.CardUpdated>{formatRelativeTime(workspace.updatedAt)}</S.CardUpdated>
               <S.CardActions>
                 <S.ActionBtn
                   onClick={() => {
@@ -383,7 +370,7 @@ S.LetterAvatar = styled.div`
   color: #fff;
   font-size: 1.6em;
   font-weight: 700;
-  font-family: ${Colors.fontFamilyLexend};
+  font-family: ${Colors.fontFamilyOnest};
   text-transform: uppercase;
   position: relative;
   z-index: 1;
@@ -395,25 +382,15 @@ S.CardBody = styled.div`
 `
 
 S.CardName = styled.p`
-  margin: 0 0 4px;
+  margin: 0 0 32px;
   font-size: 1.1em;
   font-weight: 700;
   color: ${Colors.primaryText};
-  font-family: ${Colors.fontFamilyLexend};
+  font-family: ${Colors.fontFamilyOnest};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   text-transform: capitalize;
-`
-
-S.CardUpdated = styled.p`
-  margin: 0 0 12px;
-  font-size: 0.78em;
-  color: #888;
-  font-family: ${Colors.fontFamily};
-  display: flex;
-  align-items: center;
-  gap: 4px;
 `
 
 S.CardActions = styled.div`

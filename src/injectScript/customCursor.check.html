@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+    Self-check for customCursor.js: serve src/injectScript (e.g. python3 -m http.server)
+    and open customCursor.check.html. The page title becomes "OK" or "FAIL: ...".
+-->
+<html>
+<head><meta charset="utf-8"><title>running</title></head>
+<body>
+<div id="root" style="width: 300px; height: 200px">
+    <span id="text">plain text</span>
+    <div id="hotspot" style="cursor: pointer"><span id="inner">inside hotspot</span></div>
+    <a id="link" href="#">link</a>
+    <div id="busy" style="cursor: wait">busy</div>
+</div>
+<script type="module">
+import attachCustomCursor, { ARROW_CURSOR, HAND_CURSOR } from './customCursor.js'
+
+const $ = id => document.getElementById(id)
+const cursor = id => getComputedStyle($(id)).cursor
+const hover = id => $(id).dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+const isArrow = c => c.startsWith('url(') && c.endsWith('auto')
+const isHand = c => c.startsWith('url(') && c.endsWith('pointer')
+
+try {
+    const cleanup = attachCustomCursor($('root'))
+    ;['text', 'hotspot', 'inner', 'link', 'busy'].forEach(hover)
+
+    if (!isArrow(cursor('text'))) throw new Error(`text inherits the arrow, got ${cursor('text')}`)
+    if (!isHand(cursor('hotspot'))) throw new Error('cursor:pointer element gets the hand')
+    if (!isHand(cursor('inner'))) throw new Error('child of a clickable gets the hand')
+    if (!isHand(cursor('link'))) throw new Error('native link gets the hand')
+    if (cursor('busy') !== 'wait') throw new Error('other explicit cursors are left alone')
+    if (!ARROW_CURSOR.includes(' 3 3, auto') || !HAND_CURSOR.includes(' 10 2, pointer')) throw new Error('hotspots')
+
+    cleanup()
+    if (cursor('hotspot') !== 'pointer' || $('root').style.cursor !== '' || $('link').style.cursor !== '') throw new Error('cleanup restores cursors')
+    document.title = 'OK'
+} catch (err) {
+    document.title = `FAIL: ${err.message}`
+}
+</script>
+</body>
+</html>

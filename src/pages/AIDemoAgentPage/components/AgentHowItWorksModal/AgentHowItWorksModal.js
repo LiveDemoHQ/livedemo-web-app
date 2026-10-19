@@ -24,7 +24,7 @@ const ROWS = [
 
 function AgentHowItWorksModal({ onGetStarted }) {
   return (
-    <ModalStyles.Card>
+    <S.Card>
       <ModalStyles.Logo>LiveDemo</ModalStyles.Logo>
       <S.Kicker>SETTING UP YOUR DEMO SESSION</S.Kicker>
       <ModalStyles.Title>Here&apos;s how it works</ModalStyles.Title>
@@ -41,30 +41,65 @@ function AgentHowItWorksModal({ onGetStarted }) {
         ))}
       </S.Rows>
 
-      <ModalStyles.Footer>
+      <S.Short>Ask by voice or text, and the right demo shows up as you go.</S.Short>
+
+        <S.Footer>
         <ModalStyles.Status>
           <CheckOutlined style={{ color: '#22c55e' }} /> Ready when you are
         </ModalStyles.Status>
         <ModalStyles.Primary type="button" onClick={onGetStarted}>
           Get started
         </ModalStyles.Primary>
-      </ModalStyles.Footer>
-    </ModalStyles.Card>
+      </S.Footer>
+    </S.Card>
   )
 }
 
+const compact = '@media (max-width: 600px), (max-height: 520px)'
+
 const S = {
+  Card: styled(ModalStyles.Card)`
+    ${compact} {
+      padding: 16px;
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+
+      h2 {
+        font-size: 18px;
+        margin-bottom: 8px;
+      }
+    }
+  `,
   Kicker: styled.div`
     font-size: 11px;
     letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: #9ca3af;
+    color: #5c6370;
     margin-bottom: 8px;
+
+    ${compact} {
+      display: none;
+    }
   `,
   Rows: styled.div`
     display: flex;
     flex-direction: column;
     gap: 10px;
+
+    ${compact} {
+      display: none;
+    }
+  `,
+  Short: styled.p`
+    display: none;
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #4b5563;
+
+    ${compact} {
+      display: block;
+    }
   `,
   Row: styled.div`
     display: flex;
@@ -73,6 +108,11 @@ const S = {
     border: 1px solid #e5e7eb;
     border-radius: 12px;
     padding: 14px;
+
+    @media (max-width: 480px), (max-height: 500px) {
+      gap: 10px;
+      padding: 10px;
+    }
   `,
   IconCircle: styled.div`
     width: 40px;
@@ -85,6 +125,13 @@ const S = {
     justify-content: center;
     font-size: 17px;
     color: #374151;
+
+    @media (max-width: 480px), (max-height: 500px) {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      font-size: 15px;
+    }
   `,
   RowTitle: styled.div`
     font-size: 14px;
@@ -93,7 +140,21 @@ const S = {
   `,
   RowText: styled.div`
     font-size: 13px;
-    color: #6b7280;
+    color: #4b5563;
+  `,
+  Footer: styled(ModalStyles.Footer)`
+    ${compact} {
+      margin-top: 0;
+
+      > div:first-child {
+        display: none;
+      }
+
+      button {
+        width: 100%;
+        min-height: 44px;
+      }
+    }
   `,
 }
 

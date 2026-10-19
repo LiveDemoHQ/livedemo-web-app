@@ -593,7 +593,7 @@ const S = {
     font-size: 1.7em;
     font-weight: 500;
     color: var(--ld-text, #111);
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
     padding-bottom: 30px;
     text-align: center;
 
@@ -658,7 +658,7 @@ const S = {
     font-size: 1.7em;
     font-weight: 500;
     color: var(--ld-text, #111);
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
     padding-bottom: 30px;
   `
 

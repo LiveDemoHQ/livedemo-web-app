@@ -235,7 +235,7 @@ S.Title = styled.div`
 
 S.DateText = styled.span`
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   font-weight: 400;
   line-height: 1.25;
 `

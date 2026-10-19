@@ -1,8 +1,8 @@
 import React from 'react'
 import StoryDemoCard from './StoryDemoCard'
 
-const StoryDemoCardSwitch = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden }) => {
-  return <StoryDemoCard storyDemo={storyDemo} onDeleteLiveDemo={onDeleteLiveDemo} onCloneLiveDemo={onCloneLiveDemo} hidden={hidden} />
+const StoryDemoCardSwitch = (props) => {
+  return <StoryDemoCard {...props} />
 }
 
 export default StoryDemoCardSwitch

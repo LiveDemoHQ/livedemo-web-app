@@ -123,7 +123,7 @@ const S = {
     && svg {
       width: 100%;
       height: 100%;
-      fill: ${mainColors.primaryColor};
+      fill: ${mainColors.iconColor};
     }
   `,
   Breadcrumbs: styled.div`

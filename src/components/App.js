@@ -27,6 +27,8 @@ import DemoDashboardPage from '../pages/DemoDashboardPage/DemoDashboardPage'
 import UrlPreviewPage from '../pages/UrlPreviewPage/UrlPreviewPage'
 import UrlToDemoPage from '../pages/UrlToDemoPage/UrlToDemoPage'
 import UnsubscribePage from '../pages/UnsubscribePage/UnsubscribePage'
+import ExtensionRemovedPage from '../pages/ExtensionRemovedPage/ExtensionRemovedPage'
+import OAuthConsentPage from '../pages/OAuthConsentPage/OAuthConsentPage'
 import { enableMapSet } from "immer"
 import TopLoadingBar from "./TopLoadingBar";
 import 'antd/reset'
@@ -156,12 +158,15 @@ class App extends React.Component {
             <Route path="/preview" element={<UrlPreviewPage />} />
             <Route path="/url-to-demo" element={<UrlToDemoPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
+            <Route path="/extension-removed" element={<ExtensionRemovedPage />} />
             <Route path="/auto-recordings/:autoRecordingId" element={<AutoRecordingPreviewPage />} />
+            <Route path="/workspaces/:workspaceId/auto-recordings/:autoRecordingId" element={<AutoRecordingPreviewPage />} />
 
             <Route path="/change-password" element={<ChangePassword />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/demo-login" element={<DemoLoginPage />} />
             <Route path="/desktop-auth" element={HOC.SwitchComponentIfAuth(<LoginPage />, <DesktopAuthPage />)} />
+            <Route path="/oauth/consent" element={HOC.SwitchComponentIfAuth(<LoginPage />, <OAuthConsentPage />)} />
             <Route path="/livedemos/:livedemoId" element={<LiveDemoPreviewPage />} />
             <Route path="/livedemos/:livedemoId/links/:linkId" element={<LiveDemoPreviewPage />} />
             <Route path="/agents/:agentId" element={<AIDemoAgentPreviewPage />} />

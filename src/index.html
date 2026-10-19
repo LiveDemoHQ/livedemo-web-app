@@ -2,8 +2,37 @@
 <html lang="en">
 <head>
 
+  <script>
+    // The SPA answers every path with this shell; only the sign-up and login pages belong in search.
+    // Public demo/agent pages get "noindex, indexifembedded" as a header from livedemo-web-proxy instead.
+    if (!/^\/((register|login)\/?$|livedemos\/|agents\/)/.test(location.pathname)) {
+      var robots = document.createElement('meta')
+      robots.name = 'robots'
+      robots.content = 'noindex'
+      document.head.appendChild(robots)
+    }
+  </script>
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <% if (ENV === 'prod') { %>
+    <script>
+      // GA4 shared with livedemo.ai (cross-domain linker); EU time zones default to denied, as on the landing page
+      (function () {
+        if (navigator.doNotTrack === '1') return
+        window.dataLayer = window.dataLayer || []
+        function gtag() { dataLayer.push(arguments) }
+        window.gtag = gtag
+        var s = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').indexOf('Europe/') === 0 ? 'denied' : 'granted'
+        gtag('consent', 'default', { ad_storage: s, analytics_storage: s, ad_user_data: s, ad_personalization: s })
+        var e = document.createElement('script')
+        e.async = true
+        e.src = 'https://www.googletagmanager.com/gtag/js?id=G-3HHFMFXT0X'
+        document.head.appendChild(e)
+        gtag('js', new Date())
+        gtag('config', 'G-3HHFMFXT0X', { linker: { domains: ['livedemo.ai', 'app.livedemo.ai'] } })
+        var signup = new URLSearchParams(location.search).get('signup')
+        if (signup) gtag('event', 'sign_up', { method: signup })
+      })()
+    </script>
     <script>
 
 
@@ -53,6 +82,20 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta charset="utf-8"/>
   <title>LiveDemo</title>
+  <meta name="description" content="LiveDemo — product experience platform"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="LiveDemo"/>
+  <meta property="og:title" content="LiveDemo"/>
+  <meta property="og:description" content="LiveDemo — product experience platform"/>
+  <meta property="og:image" content="https://prod-livedemo-landing.s3.us-east-1.amazonaws.com/images/landing.png"/>
+  <meta property="og:image:width" content="1920"/>
+  <meta property="og:image:height" content="929"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:site" content="@Live_Demo_Live"/>
+  <meta name="twitter:title" content="LiveDemo"/>
+  <meta name="twitter:description" content="LiveDemo — product experience platform"/>
+  <meta name="twitter:image" content="https://prod-livedemo-landing.s3.us-east-1.amazonaws.com/images/landing.png"/>
+  <meta name="twitter:image:alt" content="LiveDemo"/>
 </head>
 <body>
 <div id="app" style="height: 100%; width: 100%"></div>

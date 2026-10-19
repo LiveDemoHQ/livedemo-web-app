@@ -73,8 +73,8 @@ const S = {
       width: 100%;
       height: 100%;
       
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
     
 `,

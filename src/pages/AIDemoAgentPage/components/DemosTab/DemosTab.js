@@ -107,7 +107,7 @@ const S = {
     padding: 4px;
   `,
   Hint: styled.p`
-    color: #6b7280;
+    color: var(--ld-text-muted, #4b5563);
     font-size: 12.5px;
     line-height: 1.5;
     margin: 0 0 6px 0;
@@ -116,14 +116,14 @@ const S = {
     display: flex;
     align-items: center;
     gap: 12px;
-    border: 1px solid ${p => (p.$isDefault ? mainColors.primaryColor : '#e5e7eb')};
+    border: 1px solid ${p => (p.$isDefault ? mainColors.primaryColor : 'var(--ld-border, #e5e7eb)')};
     border-radius: 10px;
     padding: 12px 14px;
-    background: ${p => (p.$isDefault ? '#f5f3ff' : '#ffffff')};
+    background: ${p => (p.$isDefault ? 'var(--ld-surface, #f5f3ff)' : 'var(--ld-surface, #ffffff)')};
     transition: border-color 0.15s;
 
     &:hover {
-      border-color: ${p => (p.$isDefault ? mainColors.primaryColor : '#d1d5db')};
+      border-color: ${p => (p.$isDefault ? mainColors.primaryColor : 'var(--ld-border, #d1d5db)')};
     }
   `,
   Thumb: styled.img`
@@ -132,14 +132,14 @@ const S = {
     height: 45px;
     object-fit: cover;
     border-radius: 6px;
-    background: #f3f4f6;
+    background: var(--ld-surface, #f3f4f6);
   `,
   ThumbPlaceholder: styled.div`
     flex-shrink: 0;
     width: 72px;
     height: 45px;
     border-radius: 6px;
-    background: #f3f4f6;
+    background: var(--ld-surface, #f3f4f6);
   `,
   Body: styled.div`
     flex: 1;
@@ -157,15 +157,15 @@ const S = {
   Name: styled.div`
     font-size: 13.5px;
     font-weight: 500;
-    color: #111827;
+    color: var(--ld-text, #111827);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   `,
   DefaultButton: styled.button`
-    border: 1px solid ${p => (p.$active ? mainColors.primaryColor : '#d1d5db')};
-    background: ${p => (p.$active ? mainColors.primaryColor : '#ffffff')};
-    color: ${p => (p.$active ? '#ffffff' : '#374151')};
+    border: 1px solid ${p => (p.$active ? mainColors.primaryColor : 'var(--ld-border, #d1d5db)')};
+    background: ${p => (p.$active ? mainColors.primaryColor : 'var(--ld-surface, #ffffff)')};
+    color: ${p => (p.$active ? '#ffffff' : 'var(--ld-text, #374151)')};
     border-radius: 999px;
     padding: 4px 10px;
     font-size: 11px;

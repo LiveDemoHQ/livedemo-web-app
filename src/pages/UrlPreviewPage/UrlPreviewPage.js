@@ -491,18 +491,18 @@ const ModalWrapper = styled.div`
     font-weight: 700;
     letter-spacing: -0.02em;
     text-shadow: 0 1px 16px rgba(16, 112, 255, 0.25);
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
   }
 
   p, .modal-text {
     color: #F9F9F9;
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
 
   }
 
   span {
     color: #F9F9F9;
-    font-family: ${mainColors.fontFamilyLexend};
+    font-family: ${mainColors.fontFamilyOnest};
 
   }
 `

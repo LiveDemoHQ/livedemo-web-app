@@ -1,6 +1,6 @@
 import React from 'react'
 import styled from 'styled-components'
-import { AudioOutlined, SoundOutlined, PhoneOutlined } from '@ant-design/icons'
+import { AudioOutlined, AudioMutedOutlined, SoundOutlined, PhoneOutlined } from '@ant-design/icons'
 import mainColors from '../../../constants/mainColors'
 import usePushToTalk from './usePushToTalk'
 
@@ -18,6 +18,7 @@ function AgentVoiceBar({
   onTalkStart,
   onTalkEnd,
   disabled,
+  glass,
 }) {
   const { listening, start, stop } = usePushToTalk({
     getSession,
@@ -41,6 +42,47 @@ function AgentVoiceBar({
       onPointerCancel: () => stop(),
       onContextMenu: (e) => e.preventDefault(),
     }
+  }
+
+  // Glass themes: icon tools inside the composer pill; hang-up sits outside it (AgentSessionLayout)
+  if (glass) {
+    return (
+      <S.Tools>
+        {voiceEnabled && (
+          <S.Tool
+            type="button"
+            $listening={listening}
+            disabled={disabled}
+            title={disabled ? 'Wait for session…' : listening ? 'Listening…' : 'Hold to talk'}
+            aria-label="Hold to talk"
+            {...bindHoldHandlers()}
+          >
+            {listening ? <AudioOutlined /> : <AudioMutedOutlined />}
+          </S.Tool>
+        )}
+        {voiceEnabled && (
+          <S.Tool
+            type="button"
+            $active={soundOn}
+            title={soundOn ? 'Mute agent voice' : 'Unmute agent voice'}
+            aria-pressed={soundOn}
+            onClick={onToggleSound}
+          >
+            <SoundOutlined />
+          </S.Tool>
+        )}
+        <S.Tool
+          type="button"
+          $active={ccOn}
+          $text
+          title={ccOn ? 'Hide captions' : 'Show captions'}
+          aria-pressed={ccOn}
+          onClick={onToggleCaptions}
+        >
+          CC
+        </S.Tool>
+      </S.Tools>
+    )
   }
 
   return (
@@ -90,8 +132,7 @@ const S = {
     justify-content: center;
     flex-wrap: wrap;
     gap: 8px;
-    background: #ffffff;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--ld-divider, #f3f4f6);
     padding: 10px 12px;
   `,
   PushToTalk: styled.button`
@@ -101,9 +142,9 @@ const S = {
     flex: 1 1 auto;
     min-width: 0;
     justify-content: center;
-    border: 1px solid ${p => (p.$listening ? mainColors.primaryColor : '#e5e7eb')};
-    background: ${p => (p.$listening ? '#eef2ff' : '#f9fafb')};
-    color: ${p => (p.$listening ? mainColors.primaryColor : '#111827')};
+    border: 1px solid ${p => (p.$listening ? mainColors.primaryColor : 'var(--ld-chip-border, #e5e7eb)')};
+    background: ${p => (p.$listening ? 'var(--ld-listen-bg, #eef2ff)' : 'var(--ld-ptt-bg, #f9fafb)')};
+    color: ${p => (p.$listening ? mainColors.primaryColor : 'var(--ld-fg, #111827)')};
     border-radius: 999px;
     padding: 8px 12px;
     font-size: 13px;
@@ -121,13 +162,48 @@ const S = {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: 1px solid ${p => (p.$active ? '#111827' : '#e5e7eb')};
-    background: ${p => (p.$active ? '#f3f4f6' : '#ffffff')};
+    border: 1px solid ${p => (p.$active ? 'var(--ld-fg, #111827)' : 'var(--ld-chip-border, #e5e7eb)')};
+    background: ${p => (p.$active ? 'var(--ld-bubble-bg, #f3f4f6)' : 'var(--ld-chip-bg, #ffffff)')};
+    color: var(--ld-btn-fg, #111827);
     font-size: 13px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+  `,
+  Tools: styled.div`
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 4px;
+  `,
+  Tool: styled.button`
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${p => (p.$text ? 11 : 15)}px;
+    font-weight: 600;
+    background: ${p => (p.$listening ? 'var(--ld-listen-bg)' : p.$active ? 'var(--ld-chip-bg)' : 'transparent')};
+    color: ${p => (p.$listening ? 'var(--ld-listen-fg)' : p.$active ? 'var(--ld-fg)' : 'var(--ld-fg-faint)')};
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    transition: background-color 200ms, color 200ms;
+
+    &:hover {
+      background: var(--ld-hover-bg);
+      color: var(--ld-fg);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   `,
   HangUp: styled.button`
     flex-shrink: 0;

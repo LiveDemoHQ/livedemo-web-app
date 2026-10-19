@@ -580,7 +580,7 @@ const TH = {
       cursor: pointer;
     }
 
-    border: 1px solid ${Colors.primaryColor};
+    border: 1px solid ${Colors.cardBorderColor};
   `
 }
 

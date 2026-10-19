@@ -4,6 +4,7 @@ import Colors from '../../../constants/mainColors.js'
 import {Button} from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import axios from "axios";
+import emitPlayerEvent from '../../playerAnalytics.js'
 import ENV from "../../config.json";
 import FormView from "./FormView.js";
 import ReCAPTCHAModule from "react-google-recaptcha";
@@ -192,6 +193,7 @@ function Form({
         }
 
         if (gotoType === 'website' && popupButton.gotoWebsite) {
+            emitPlayerEvent('livedemo_cta_click', { url: popupButton.gotoWebsite })
             window.open(popupButton.gotoWebsite, '_blank')
             return
         }

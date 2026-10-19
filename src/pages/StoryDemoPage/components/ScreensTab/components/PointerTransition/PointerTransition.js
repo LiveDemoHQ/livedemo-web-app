@@ -495,7 +495,7 @@ const NAV = {
 
     // &:hover {
     //   cursor: pointer;
-    //   fill: ${Colors.primaryColor};
+    //   fill: ${Colors.iconColor};
     //   // fill: ${Colors.primaryColorDarker};
     // }
   `,
@@ -629,7 +629,7 @@ const NAV = {
     }
 
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }
@@ -755,7 +755,7 @@ const NAV = {
     height: 25px;
     width: 45px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
 
     &:hover {
       cursor: pointer;
@@ -767,7 +767,7 @@ const NAV = {
     height: 25px;
     width: 45px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
 
     &:hover {
       cursor: pointer;
@@ -834,7 +834,7 @@ const NAV = {
     height: 18px;
 
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }

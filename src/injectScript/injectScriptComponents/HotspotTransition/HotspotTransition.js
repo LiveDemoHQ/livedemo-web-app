@@ -1,5 +1,6 @@
 import React, {useState, forwardRef} from 'react'
 import Colors from '../../../constants/mainColors.js'
+import emitPlayerEvent from '../../playerAnalytics.js'
 // import { Rings } from 'react-loader-spinner'
 import Rings from '../../injectScriptComponents/Rings/Rings.js'
 
@@ -232,6 +233,7 @@ function HotspotTransition({
                 if (!website.startsWith('http')) {
                     website = 'https://' + website
                 }
+                emitPlayerEvent('livedemo_cta_click', { url: website })
                 window.open(website, '_blank')
 
             } else if (transition.gotoType === 'screen') {

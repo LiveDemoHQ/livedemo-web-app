@@ -64,8 +64,8 @@ const S = {
       height: 100%;
       border-top-left-radius: 18px;
       border-top-right-radius: 4px;
-      border-top: 1.6px solid #1070ff;
-      border-left: 1.6px solid #1070ff;
+      border-top: 1.6px solid var(--ld-frame, #1070ff);
+      border-left: 1.6px solid var(--ld-frame, #1070ff);
     }
   `,
   SpinnerWrapper: styled.div`

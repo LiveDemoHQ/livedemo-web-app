@@ -38,6 +38,13 @@ export function waitForElement(query, refreshRate, limit) {
 export function waitForElementInTop(query, refreshRate, limit) {
     return new Promise((resolve, reject) => {
 
+        const existing = window.document.querySelector(query)
+        if (existing) {
+
+            resolve(existing)
+            return
+        }
+
         let counter = 0
 
         let looper = setInterval(() => {
@@ -242,7 +249,13 @@ export function setupSessionRecording(eventsRef, currentStepIndexRef) {
         }
     })
         .then((res) => {
-            let sessionId = res.data._id
+            let sessionId = res.data && res.data._id
+
+            // No session from the backend (e.g. workspace-excluded IP): never record
+            if (!sessionId) {
+
+                return
+            }
 
             window.config.sessionId = sessionId
 

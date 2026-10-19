@@ -22,6 +22,7 @@ function ZoomSpans({
     scaleMain,
     videoRef,
     currentStep,
+    isStepScreenReady,
     wrapperRef,
     mainRef,
     innerWidth,
@@ -165,6 +166,12 @@ function ZoomSpans({
 
     // Setup for single zoomSpan
     useEffect(() => {
+        // Screen still loading — processStep flips this with the new step once shown.
+        if (!isStepScreenReady) {
+
+            return
+        }
+
         userHasClickedRef.current = null
 
         //Clear previous screenshot zoom timers
@@ -279,7 +286,7 @@ function ZoomSpans({
         currentStepRef.current = currentStep
 
 
-    }, [currentStep])
+    }, [currentStep, isStepScreenReady])
 
     useEffect(() => {
 

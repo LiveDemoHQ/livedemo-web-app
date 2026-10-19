@@ -122,7 +122,7 @@ const ToolbarIcon = styled.span`
 const ToolbarFrameIcon = styled(MdFilterFrames)`
   height: 15px;
   width: 15px;
-  fill: ${Colors.primaryColor};
+  fill: ${Colors.iconColor};
 `
 
 const ToolbarText = styled.div`

@@ -3,15 +3,18 @@ import { toast } from 'react-hot-toast'
 import styled from 'styled-components'
 import Button from 'antd/es/button'
 import Input from 'antd/es/input'
+import Modal from 'antd/es/modal'
 import Radio from 'antd/es/radio'
 import Select from 'antd/es/select'
 import Switch from 'antd/es/switch'
 import 'antd/es/button/style'
 import 'antd/es/input/style'
+import 'antd/es/modal/style'
 import 'antd/es/radio/style'
 import 'antd/es/select/style'
 import 'antd/es/switch/style'
-import { PlusOutlined, DeleteOutlined, SoundOutlined, CaretRightFilled, UploadOutlined } from '@ant-design/icons'
+import { PlusOutlined, DeleteOutlined, SoundOutlined, CaretRightFilled, UploadOutlined, VideoCameraOutlined, PlayCircleOutlined } from '@ant-design/icons'
+import QualificationEditor from './QualificationEditor.js'
 
 const AVATAR_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const AVATAR_IMAGE_MAX_BYTES = 8 * 1024 * 1024
@@ -95,10 +98,13 @@ const anamOption = (v) => voiceOption({
 // Persona tab (§5.5): plain form, PATCH the agent on Save.
 function PersonaTab({
   agent, voices, avatars, lemonsliceAvatars, anamVoices, onSave, onCreateLemonsliceAvatar, onDeleteLemonsliceAvatar,
+  onGenerateLemonsliceClip,
 }) {
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
   const [creatingAvatar, setCreatingAvatar] = useState(false)
+  const [requestingClip, setRequestingClip] = useState(false)
+  const [showIdleVideo, setShowIdleVideo] = useState(false)
   const avatarFileRef = useRef(null)
 
   useEffect(() => {
@@ -122,7 +128,15 @@ function PersonaTab({
       cta: {
         bookMeetingUrl: (agent.cta && agent.cta.bookMeetingUrl) || '',
         startTrialUrl: (agent.cta && agent.cta.startTrialUrl) || '',
+        inlineCalendar: !(agent.cta && agent.cta.inlineCalendar === false),
       },
+      qualification: {
+        enabled: !!(agent.qualification && agent.qualification.enabled),
+        gateBooking: !(agent.qualification && agent.qualification.gateBooking === false),
+        // Saved keys stay fixed so renaming a label never orphans recorded answers
+        fields: ((agent.qualification && agent.qualification.fields) || []).map(f => ({ ...f, keyLocked: true })),
+      },
+      recapEnabled: agent.recapEnabled !== false,
     })
   }, [agent])
 
@@ -161,6 +175,11 @@ function PersonaTab({
   function handleDeleteAvatar() {
     if (!window.confirm(`Delete "${selectedAvatar.displayName}"? Agents in this workspace using it lose their avatar.`)) return
     onDeleteLemonsliceAvatar(selectedAvatar.id)
+  }
+
+  function handleGenerateClip() {
+    setRequestingClip(true)
+    onGenerateLemonsliceClip(selectedAvatar.id).then(() => setRequestingClip(false))
   }
 
   function handleSave() {
@@ -296,6 +315,38 @@ function PersonaTab({
             </>
           )}
           {selectedAvatar && <S.AvatarPreview src={selectedAvatar.imageUrl} alt="" />}
+          {lemonSlice && selectedAvatar && selectedAvatar.videoUrl && (
+            <>
+              <Button icon={<PlayCircleOutlined />} onClick={() => setShowIdleVideo(true)}>Show idle video</Button>
+              <Modal
+                title={`${selectedAvatar.displayName}, idle video`}
+                open={showIdleVideo}
+                footer={null}
+                destroyOnHidden
+                onCancel={() => setShowIdleVideo(false)}
+              >
+                <S.IdleVideo src={selectedAvatar.videoUrl} autoPlay loop muted playsInline controls />
+              </Modal>
+            </>
+          )}
+          {lemonSlice && selectedAvatar && selectedAvatar.custom && !selectedAvatar.videoUrl && (
+            <>
+              <Button
+                icon={<VideoCameraOutlined />}
+                loading={requestingClip || selectedAvatar.clipStatus === 'pending'}
+                onClick={handleGenerateClip}
+              >
+                {selectedAvatar.clipStatus === 'pending'
+                  ? 'Generating idle video…'
+                  : selectedAvatar.clipStatus === 'failed' ? 'Retry idle video' : 'Generate idle video'}
+              </Button>
+              <S.Hint>
+                {selectedAvatar.clipStatus === 'failed'
+                  ? 'Could not record the idle video. Try again.'
+                  : 'A short looping clip shown on the embed launcher. Takes about 30 seconds.'}
+              </S.Hint>
+            </>
+          )}
 
           {!lemonSlice && (
             <>
@@ -369,6 +420,14 @@ function PersonaTab({
           onChange={(e) => set({ cta: { ...form.cta, bookMeetingUrl: e.target.value } })}
         />
       </S.Field>
+      <S.SwitchRow>
+        <S.Label>Open Calendly / Cal.com inside the demo pane</S.Label>
+        <Switch
+          size="small"
+          checked={form.cta.inlineCalendar}
+          onChange={(v) => set({ cta: { ...form.cta, inlineCalendar: v } })}
+        />
+      </S.SwitchRow>
 
       <S.Field>
         <S.Label>Start trial URL</S.Label>
@@ -378,6 +437,13 @@ function PersonaTab({
           onChange={(e) => set({ cta: { ...form.cta, startTrialUrl: e.target.value } })}
         />
       </S.Field>
+
+      <QualificationEditor value={form.qualification} onChange={(qualification) => set({ qualification })} />
+
+      <S.SwitchRow>
+        <S.Label>Offer a shareable recap page when a session ends</S.Label>
+        <Switch checked={form.recapEnabled} onChange={(v) => set({ recapEnabled: v })} />
+      </S.SwitchRow>
 
       <Button type="primary" loading={saving} onClick={handleSave}>
         Save persona
@@ -400,7 +466,7 @@ const S = {
   `,
   Label: styled.label`
     font-size: 13px;
-    color: #374151;
+    color: var(--ld-text, #374151);
     font-weight: 500;
   `,
   QuestionRow: styled.div`
@@ -437,16 +503,16 @@ const S = {
     height: 32px;
     border: none;
     border-radius: 8px;
-    background: #f3f4f6;
-    color: #525252;
+    background: var(--ld-surface, #f3f4f6);
+    color: var(--ld-text-muted, #525252);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
 
     &:hover:not(:disabled) {
-      background: #e5e7eb;
-      color: #111827;
+      background: var(--ld-border, #e5e7eb);
+      color: var(--ld-text, #111827);
     }
 
     &:disabled {
@@ -471,7 +537,7 @@ const S = {
   VoiceName: styled.span`
     font-size: 13px;
     font-weight: 500;
-    color: #111827;
+    color: var(--ld-text, #111827);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -479,14 +545,14 @@ const S = {
   VoiceProvider: styled.span`
     flex-shrink: 0;
     font-size: 11px;
-    color: #6b7280;
+    color: var(--ld-text-muted, #4b5563);
   `,
   VoiceBadge: styled.span`
     flex-shrink: 0;
     padding: 1px 6px;
     border-radius: 4px;
-    background: #f0f0f0;
-    color: #737373;
+    background: var(--ld-surface, #f0f0f0);
+    color: var(--ld-text-muted, #4b5563);
     font-size: 10px;
     font-weight: 500;
     text-transform: uppercase;
@@ -494,7 +560,7 @@ const S = {
   `,
   VoiceDescription: styled.span`
     font-size: 12px;
-    color: #a3a3a3;
+    color: var(--ld-text-muted, #5c6370);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -506,16 +572,23 @@ const S = {
     object-position: 50% 25%;
     border-radius: 8px;
   `,
+  IdleVideo: styled.video`
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    margin: 0 auto;
+    border-radius: 8px;
+  `,
   Hint: styled.span`
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--ld-text-muted, #5c6370);
   `,
   Indent: styled.div`
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding-left: 12px;
-    border-left: 2px solid #f3f4f6;
+    border-left: 2px solid var(--ld-border, #f3f4f6);
   `,
 }
 

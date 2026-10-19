@@ -1,7 +1,7 @@
 // Self-check for the CSS-variable theming in mainColors.js.
 // Run with: node src/constants/mainColors.check.js
 import assert from 'node:assert'
-import Colors, { THEMES, THEME_LABELS, getTheme, setTheme } from './mainColors.js'
+import Colors, { THEMES, THEME_LABELS, antdDarkTheme, getTheme, setTheme } from './mainColors.js'
 
 const VAR_RE = /^var\(--(ld-[a-z-]+), (.+)\)$/
 
@@ -19,6 +19,7 @@ const themableExports = {
   thirdText: Colors.thirdText,
   primaryColor: Colors.primaryColor,
   primaryColorDarker: Colors.primaryColorDarker,
+  iconColor: Colors.iconColor,
 }
 for (const [name, value] of Object.entries(themableExports)) {
   const m = VAR_RE.exec(value)
@@ -84,9 +85,34 @@ assert.strictEqual(Colors.primaryText, 'var(--ld-text, #1d1d1d)')
 assert.strictEqual(Colors.primaryColor, 'var(--ld-primary, #1070ff)')
 assert.strictEqual(Colors.primaryColorDarker, 'var(--ld-primary-darker, #1060cd)')
 
-assert.strictEqual(THEMES.mobbin['ld-primary'], '#1070ff')
-assert.strictEqual(THEMES.mobbin['ld-primary-darker'], '#1060cd')
-assert.strictEqual(THEMES.mobbin['ld-primary-accent'], '#61a1ff')
-assert.strictEqual(THEMES.mobbin['ld-primary-accent-darker'], '#3880eb')
+assert.strictEqual(Colors.iconColor, 'var(--ld-icon, #1070ff)')
+
+// Dark palette: graphite surfaces + copper accent.
+assert.strictEqual(THEMES.mobbin['ld-background'], '#15171e')
+assert.strictEqual(THEMES.mobbin['ld-surface'], '#1c1f28')
+assert.strictEqual(THEMES.mobbin['ld-border-card'], '#2a2e3b')
+assert.strictEqual(THEMES.mobbin['ld-primary'], '#a85a2a')
+assert.strictEqual(THEMES.mobbin['ld-primary-darker'], '#bd6a36')
+assert.strictEqual(THEMES.mobbin['ld-primary-accent'], '#f0b183')
+assert.strictEqual(THEMES.mobbin['ld-primary-accent-darker'], '#e08a4f')
+
+// White button text on the filled accent must stay >= 4.5:1 (WCAG AA).
+const luminance = (hex) => {
+  const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((c) => {
+    const v = parseInt(c, 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const whiteContrast = (hex) => 1.05 / (luminance(hex) + 0.05)
+assert(whiteContrast(THEMES.mobbin['ld-primary']) >= 4.5, 'white text on ld-primary is below 4.5:1')
+
+// Spec: no saturated brand blue anywhere in dark mode, including antd.
+const darkValues = JSON.stringify([THEMES.mobbin, antdDarkTheme]).toLowerCase()
+for (const blue of ['#1070ff', '#1060cd', '#0a66ff']) {
+  assert(!darkValues.includes(blue), `dark theme still uses ${blue}`)
+}
+assert.strictEqual(antdDarkTheme.components.Switch.colorPrimary, '#e08a4f')
+assert.strictEqual(antdDarkTheme.components.Switch.colorTextQuaternary, '#3a3f50')
 
 console.log('mainColors.check.js: all assertions passed')

@@ -293,7 +293,7 @@ const ST = {
     height: 18px;
 
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       width: 100%;
       height: 100%;
     }
@@ -516,7 +516,7 @@ const ST = {
 
     // &:hover {
     //   cursor: pointer;
-    //   fill: ${Colors.primaryColor};
+    //   fill: ${Colors.iconColor};
     //   // fill: ${Colors.primaryColorDarker};
     // }
   `,
@@ -524,7 +524,7 @@ const ST = {
     height: 25px;
     width: 45px;
 
-    fill: ${Colors.primaryColor};
+    fill: ${Colors.iconColor};
 
     &:hover {
       cursor: pointer;
@@ -586,7 +586,7 @@ const ST = {
     width: 15px;
 
     && svg {
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
       height: 15px;
       width: 15px;
     }

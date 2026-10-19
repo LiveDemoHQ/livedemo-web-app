@@ -14,4 +14,5 @@ export default {
   LANDING_PAGE_CLIENT_TOKEN: process.env.LANDING_PAGE_CLIENT_TOKEN || '',
   LIVEDEMO_CDN_URL: process.env.LIVEDEMO_CDN_URL || '',
   GOOGLE_FONT_API_KEY: process.env.GOOGLE_FONT_API_KEY || '',
+  MCP_URL: process.env.MCP_URL || '',
 }

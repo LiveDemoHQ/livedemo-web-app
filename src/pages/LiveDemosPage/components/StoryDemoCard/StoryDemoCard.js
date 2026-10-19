@@ -7,6 +7,7 @@ import styled from 'styled-components'
 import ENV from '../../../../config'
 import axios from '../../../../utils/axiosInstance'
 import mainColors from '../../../../constants/mainColors'
+import { TagChips, TagMenu } from '../DemoTags/tagBits.js'
 
 const LinkIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" style={{ width: 16, height: 16, strokeWidth: 2 }}>
@@ -109,6 +110,10 @@ const CardRoot = styled.div`
   &[data-menu-open='true'] .hover-actions {
     opacity: 1;
     visibility: visible;
+  }
+
+  &[data-selected='true'] {
+    border-color: ${mainColors.primaryColor};
   }
 `
 
@@ -243,10 +248,33 @@ const DropdownMenu = styled.div`
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
   border: 1px solid rgba(0,0,0,0.07);
-  min-width: 120px;
+  min-width: 140px;
+  max-height: 320px;
   z-index: 50;
-  overflow: hidden;
+  overflow: auto;
   padding: 4px;
+`
+
+const MenuLabel = styled.div`
+  margin: 4px 4px 2px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid rgba(0,0,0,0.06);
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+`
+
+const SelectMark = styled.span`
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: ${(p) => (p.$on ? mainColors.primaryColor : 'rgba(17,24,39,0.35)')};
+  box-shadow: 0 1px 3px rgba(0,0,0,0.25);
 `
 
 const DropdownItem = styled.div`
@@ -295,9 +323,10 @@ const Title = styled.div`
 
 const DateWrapper = styled.div`
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   font-weight: 400;
   line-height: 1.25;
+  min-height: 2.5em;
   cursor: default;
 
   &:hover span:first-child { display: none; }
@@ -344,7 +373,7 @@ const LockedMessage = styled.span`
   position: relative;
   font-size: 0.7rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -367,7 +396,17 @@ const NavIconBadge = styled.div`
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden }) => {
+const StoryDemoCard = ({
+  storyDemo,
+  onDeleteLiveDemo,
+  onCloneLiveDemo,
+  hidden,
+  catalog,
+  selecting,
+  selected,
+  onToggleSelect,
+  onToggleTag
+}) => {
   const [isImageLoaded, setIsImageLoaded] = useState(false)
   const [isImageError, setIsImageError] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -438,6 +477,11 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
   const updatedAt = storyDemo.updatedAt || storyDemo.createdAt
 
   function handleCardClick() {
+    if (selecting && !hidden) {
+
+      onToggleSelect(storyDemo._id)
+      return
+    }
     if (!hidden) {
       navigate(`/workspace/${storyDemo.workspaceId}/storydemo/${storyDemo._id}`)
     }
@@ -461,7 +505,7 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
   }
 
   return (
-    <CardRoot data-hidden={hidden ? 'true' : 'false'} data-menu-open={menuOpen ? 'true' : 'false'} onClick={handleCardClick}>
+    <CardRoot data-hidden={hidden ? 'true' : 'false'} data-selected={selected ? 'true' : 'false'} data-menu-open={menuOpen ? 'true' : 'false'} onClick={handleCardClick}>
       <CardInsetShadow />
 
       <ThumbnailArea>
@@ -481,6 +525,7 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
           )}
           <ThumbnailOverlay />
           <ThumbnailGradient />
+          {selecting && !hidden && <SelectMark $on={selected} />}
         </ThumbnailInner>
       </ThumbnailArea>
 
@@ -508,6 +553,12 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
                 <DropdownItem data-danger="true" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDeleteLiveDemo(storyDemo) }}>
                   Delete
                 </DropdownItem>
+                {!!(catalog && catalog.length) && (
+                  <>
+                    <MenuLabel>Add tag</MenuLabel>
+                    <TagMenu catalog={catalog} itemTags={storyDemo.tags} onToggle={(tagId) => onToggleTag(storyDemo, tagId)} />
+                  </>
+                )}
               </DropdownMenu>
             )}
           </MenuWrapper>
@@ -527,6 +578,12 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
                 <DropdownItem data-danger="true" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDeleteLiveDemo(storyDemo) }}>
                   Delete
                 </DropdownItem>
+                {!!(catalog && catalog.length) && (
+                  <>
+                    <MenuLabel>Add tag</MenuLabel>
+                    <TagMenu catalog={catalog} itemTags={storyDemo.tags} onToggle={(tagId) => onToggleTag(storyDemo, tagId)} />
+                  </>
+                )}
               </DropdownMenu>
             )}
           </MenuWrapper>
@@ -554,6 +611,7 @@ const StoryDemoCard = ({ storyDemo, onDeleteLiveDemo, onCloneLiveDemo, hidden })
               Purchase a plan to unlock this demo
             </LockedMessage>
           )}
+          <TagChips ids={storyDemo.tags} catalog={catalog} />
 
         </BodyBottom>
       </Body>

@@ -26,6 +26,13 @@ import 'antd/es/switch/style'
 import StyledInput from '../../components/StyledInput/StyledInput'
 import Colors from '../../constants/mainColors'
 import InviteUsersModal from './InviteUsersModal'
+import WebhooksSettings from './WebhooksSettings.js'
+import EmailSendingSettings from './EmailSendingSettings.js'
+import ProviderKeysSettings from './ProviderKeysSettings.js'
+import AnalyticsExcludedIpsSettings from './AnalyticsExcludedIpsSettings.js'
+import ApiKeysSettings from './ApiKeysSettings.js'
+import SsoSettings from './SsoSettings.js'
+import CustomDomainSettings from './CustomDomainSettings.js'
 import axios from '../../utils/axiosInstance'
 import { bindActionCreators } from "redux";
 import { updateAllWorkspacesForUser, updateCurrentSelectedWorkspace, resetCurrentSelectedWorkspace } from "../../actions/workspacesActions";
@@ -90,20 +97,19 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
   }, [authData?.token])
 
 
-  function showConfirmDeleteUser(userId, userName, authToken) {
+  function showConfirmDeleteUser(user, authToken) {
 
 
     return confirm({
       title: 'Delete User?',
-      content: `Do you want to delete ${userName}?`,
+      content: `Do you want to delete ${user.name}?`,
       okText: 'Confirm',
       okButtonProps: { type: 'danger' },
       cancelText: 'Cancel',
       onOk() {
-        return axios.post(`/users/changeWorkspaceMemberRole`, {}, { headers: { 'Authorization': `Bearer ${authToken}` } })
-          .then(req => {
-
-            console.log(req.data)
+        return axios.post(`/workspaces/${currentSelectedWorkspace._id}/removeUser`, { email: user.email }, { headers: { 'Authorization': `Bearer ${authToken}` } })
+          .then(() => {
+            return actions.updateCurrentSelectedWorkspace(authToken, currentSelectedWorkspace._id)
           })
           .catch(err => {
 
@@ -136,7 +142,7 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
           {(userRole === 'Admin' || !currentUserIsAdmin) ? ' - ' : (
             <U.ActionDeleteButton onClick={() => {
 
-              return showConfirmDeleteUser(user._id, user.name, authData.token)
+              return showConfirmDeleteUser(user, authData.token)
             }}>Delete</U.ActionDeleteButton>
           )}
         </U.Action>
@@ -294,7 +300,7 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
                         <F.IntegrationItemLeft>
                           <F.IntegrationName>HubSpot</F.IntegrationName>
                           <F.IntegrationDescription>
-                            Sync demo engagement data, form submissions, and timeline events to HubSpot
+                            Sync demo engagement data, form submissions, timeline events and AI Demo Agent leads (with a conversation note) to HubSpot
                           </F.IntegrationDescription>
                         </F.IntegrationItemLeft>
                         <F.IntegrationItemRight>
@@ -321,6 +327,13 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
                           />
                         </F.IntegrationItemRight>
                       </F.IntegrationItem>
+                      <WebhooksSettings
+                        workspaceId={currentSelectedWorkspace._id}
+                        token={authData.token}
+                        canUseAnalytics={currentSelectedWorkspace.type === 'growth'}
+                      />
+                      <ProviderKeysSettings workspaceId={currentSelectedWorkspace._id} token={authData.token} />
+                      <ApiKeysSettings token={authData.token} />
                     </F.MainSection>
                   </F.IntegrationsForm>
                   <F.EmailCommunicationsForm style={{ marginTop: '20px' }}>
@@ -349,6 +362,33 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
                           />
                         </F.IntegrationItemRight>
                       </F.IntegrationItem>
+                      <EmailSendingSettings workspaceId={currentSelectedWorkspace._id} token={authData.token} />
+                    </F.MainSection>
+                  </F.EmailCommunicationsForm>
+                  <F.EmailCommunicationsForm style={{ marginTop: '20px' }}>
+                    <F.TitleSection>
+                      <F.Title>Analytics</F.Title>
+                    </F.TitleSection>
+                    <F.MainSection>
+                      <AnalyticsExcludedIpsSettings
+                        workspace={currentSelectedWorkspace}
+                        isAdmin={selectedWorkspace.adminUser._id === authData.id}
+                        token={authData.token}
+                        onSaved={() => actions.updateCurrentSelectedWorkspace(authData.token, currentSelectedWorkspace._id)}
+                      />
+                    </F.MainSection>
+                  </F.EmailCommunicationsForm>
+                  <F.EmailCommunicationsForm style={{ marginTop: '20px' }}>
+                    <F.TitleSection>
+                      <F.Title>Security &amp; domain</F.Title>
+                    </F.TitleSection>
+                    <F.MainSection>
+                      <SsoSettings workspaceId={currentSelectedWorkspace._id} token={authData.token} />
+                      <CustomDomainSettings
+                        workspaceId={currentSelectedWorkspace._id}
+                        token={authData.token}
+                        onSaved={() => actions.updateCurrentSelectedWorkspace(authData.token, currentSelectedWorkspace._id)}
+                      />
                     </F.MainSection>
                   </F.EmailCommunicationsForm>
                 </S.ColTopLeft>
@@ -373,7 +413,7 @@ const SettingsPage = ({ authData, currentSelectedWorkspace, actions }) => {
                       <List
                         itemLayout="horizontal"
                         dataSource={selectedWorkspace.users}
-                        renderItem={user => renderUser(user, selectedWorkspace, authData._id)}
+                        renderItem={user => renderUser(user, selectedWorkspace, authData.id)}
                       />
                     </F.MainSection>
                   </U.FormUsers>
@@ -427,7 +467,7 @@ const U = {
       border-radius: 9px;
       width: 25px;
       height: 25px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
   `,
   InnerMemberText: styled.p`
@@ -535,7 +575,7 @@ const U = {
       border-radius: 9px;
       width: 30px;
       height: 30px;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
 
 
     }
@@ -553,7 +593,7 @@ const U = {
   HeaderName: styled.p`
     font-size: 16px;
     font-weight: 550;
-    color: #8a94a6;
+    color: #5c6370;
     display: inline-block;
     margin: 0px;
 
@@ -600,7 +640,7 @@ const F = {
     font-size: 16px;
     margin: 0;
     color: ${Colors.primaryText};
-    font-family: ${Colors.fontFamilyLexend};
+    font-family: ${Colors.fontFamilyOnest};
     letter-spacing: -0.2px;
   `,
 
@@ -628,7 +668,7 @@ const F = {
     font-weight: 550;
     // letter-spacing: 0.07em;
     // text-transform: uppercase;
-    color: #8a94a6;
+    color: #5c6370;
     font-family: ${Colors.fontFamily};
   `,
   Input: styled(StyledInput)`
@@ -819,7 +859,7 @@ const F = {
   `,
   IntegrationDescription: styled.p`
     font-size: 13px;
-    color: #666;
+    color: #4b5563;
     margin: 0;
     line-height: 1.5;
     font-family: ${Colors.fontFamily || 'inherit'};
@@ -835,7 +875,7 @@ const F = {
     font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
-    color: #8a94a6;
+    color: #5c6370;
     margin: 0 0 2px 0;
     font-family: ${Colors.fontFamily};
   `,
@@ -879,7 +919,7 @@ const F = {
   `,
   AdminReadOnlyEmail: styled.span`
     font-size: 11px;
-    color: #8a94a6;
+    color: #5c6370;
     font-family: ${Colors.fontFamily};
     white-space: nowrap;
     overflow: hidden;
@@ -909,8 +949,8 @@ const S = {
         width: 100%;
         height: 100%;
 
-        border-top: 1.6px solid #1070ff;
-        border-left: 1.6px solid #1070ff;
+        border-top: 1.6px solid var(--ld-frame, #1070ff);
+        border-left: 1.6px solid var(--ld-frame, #1070ff);
 
         //Scroll Bar styles
 

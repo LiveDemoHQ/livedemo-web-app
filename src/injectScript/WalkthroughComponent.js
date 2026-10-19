@@ -37,6 +37,7 @@ import {
 } from './helpers.js'
 import IframeComponent from './injectScriptComponents/IframeComponent/IframeComponent.js'
 import * as chainManager from './rrwebChainManager.js'
+import attachCustomCursor from './customCursor.js'
 // import {useStateWithCallbackLazy} from 'use-state-with-callback'
 import PopupComponenet from "./injectScriptComponents/PopupComponent/PopupComponent.js";
 import RoundAudioPlayer from './injectScriptComponents/RoundAudioPlayer/RoundAudioPlayer.js'
@@ -55,6 +56,7 @@ import MaximizeIcon from './assets/icons/maximizeIcon.svg'
 import './custom.css'
 import StepAutoPlayTypes from "../constants/StepAutoPlayTypes.js";
 import ZoomSpansEditor from './injectScriptComponents/ZoomSpans/ZoomSpansEditor.js'
+import emitPlayerEvent from './playerAnalytics.js'
 
 // const { Option } = Select // Removed - deprecated in Ant Design v6, use items prop instead
 // const AutoCompleteOption = AutoComplete.Option // Removed - deprecated in Ant Design v6, use options prop instead
@@ -399,7 +401,17 @@ function WalkthroughComponent({
   const [showTooltip, setShowTooltip] = useState(false)
   const [showTransitions, setShowTransitions] = useState(false)
 
-  let [showSpinner, setShowSpinner] = useState(false)
+  let [showSpinner, setShowSpinner] = useState(() => !!steps[storyConfig.currentStepIndex || 0])
+  // Spinner stays up until the demo's first screen has fully loaded.
+  const hasShownFirstScreenRef = useRef(false)
+
+  function hideFirstScreenSpinner() {
+    if (!hasShownFirstScreenRef.current) {
+
+      hasShownFirstScreenRef.current = true
+      setShowSpinner(false)
+    }
+  }
   let [stepBlobs, setStepBlobs] = useState({})
 
   const themeStepBackgroundColor = (storyDemoInternalRef.current.custom && storyDemoInternalRef.current.custom.theme && storyDemoInternalRef.current.custom.theme.stepBackgroundColor) || Colors.primaryColor
@@ -448,6 +460,12 @@ function WalkthroughComponent({
   const isOmniBarDisabled = (storyDemoInternalRef.current.custom && storyDemoInternalRef.current.custom.misc && storyDemoInternalRef.current.custom.misc.isOmniBarDisabled) || false
   const isLiveDemoWatermarkEnabled = (storyDemoInternalRef.current.custom && storyDemoInternalRef.current.custom.misc && storyDemoInternalRef.current.custom.misc.isLiveDemoWatermarkEnabled) || false
   const isTabsEnabled = (storyDemoInternalRef.current.custom && storyDemoInternalRef.current.custom.misc && storyDemoInternalRef.current.custom.misc.isTabsEnabled) || false
+  const customCursor = (storyDemoInternalRef.current.custom && storyDemoInternalRef.current.custom.misc && storyDemoInternalRef.current.custom.misc.customCursor) || false
+
+  useEffect(() => {
+    if (!customCursor || !mainRef.current) return
+    return attachCustomCursor(mainRef.current)
+  }, [customCursor])
 
   const urlParams = new URLSearchParams(window.location.search);
   const autoPlayParam = urlParams.get('autoplay');
@@ -576,15 +594,20 @@ function WalkthroughComponent({
   const [updateStateVar, updateState] = React.useState();
   const forceUpdate = React.useCallback(() => updateState({}), []);
 
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 600)
+  // inAgent: this player is the small pane inside the agent. The phone layout
+  // drops pointer steps and covers the pane with a bottom bar, so taps never
+  // reach the demo. Keep the desktop hotspots and scale them into the pane.
+  const isInAgent = urlParams.get('inAgent') === 'true'
+  const [isMobile, setIsMobile] = useState(() => !isInAgent && window.innerWidth <= 600)
 
   useEffect(() => {
+    if (isInAgent) return
     function handleResize() {
       setIsMobile(window.innerWidth <= 600)
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-  }, [])
+  }, [isInAgent])
 
   let screenshotScreens = stepsInternalRef.current.filter(step => step.screenType === 'Screen_Screenshot')
 
@@ -643,6 +666,7 @@ function WalkthroughComponent({
       return
     }
     videoEl.onloadeddata = null
+    videoEl.oncanplay = null
     videoEl.ontimeupdate = null
     videoEl.onended = null
     try {
@@ -681,6 +705,7 @@ function WalkthroughComponent({
       }
       hlsRef.current = null
     }
+    const startTime = spec.startTime || 0
     const hls = new Hls({
       maxBufferLength: 5,
       enableWorker: true,
@@ -688,9 +713,19 @@ function WalkthroughComponent({
       backBufferLength: 90,
       startLevel: 4,
       autoStartLoad: false,
+      startPosition: startTime
     })
     hlsRef.current = hls
     lastVideoLoadKeyForZoomSpanUpdatesRef.current = spec.key
+    // startLoad before MEDIA_ATTACHED is a no-op besides forceStartLoad, and the
+    // follow-up uses config.startPosition (-1) — first paint then stays blank.
+    hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+      if (hlsRef.current !== hls) {
+
+        return
+      }
+      hls.startLoad(startTime)
+    })
     hls.attachMedia(video)
     hls.loadSource(spec.streamUrl)
     video.setAttribute('data-video-mp4', spec.streamUrlMp4)
@@ -699,12 +734,6 @@ function WalkthroughComponent({
     }
     video.playsInline = true
     video.poster = spec.posterUrl
-    try {
-      video.currentTime = spec.startTime || 0
-    } catch (e) {
-      // metadata not in yet; startLoad applies the seek
-    }
-    hls.startLoad(spec.startTime || 0)
   }
 
   // One element, so this only runs while the current step is not itself a video.
@@ -1233,7 +1262,6 @@ function WalkthroughComponent({
     }
 
     // Inside an AI agent the agent page records the whole visit (demo included)
-    const isInAgent = urlParams.get('inAgent') === 'true'
     if (isEmbed && !isInEditorRef.current && !isInAgent && navigator.doNotTrack !== '1') {
       setupSessionRecording(eventsRef, currentStepIndexRef)
       console.log('setupSessionRecording setup')
@@ -1266,18 +1294,23 @@ function WalkthroughComponent({
 
     let isUnmounted = false
 
-    waitForElementInTop('#story_video', 300, 20)
-      .then((flixVideoElement) => {
-        if (isUnmounted) {
-          return
-        }
+    const bindVideoElement = (flixVideoElement) => {
+      if (isUnmounted) {
 
-        videoRef.current = flixVideoElement
+        return
+      }
 
-        videoRefRect.current = videoRef.current.getBoundingClientRect()
+      videoRef.current = flixVideoElement
+      videoRefRect.current = videoRef.current.getBoundingClientRect()
+      return processStep(currentStepIndexRef, videoRef, storyDemoInternalRef, stepsInternalRef.current)
+    }
 
-        return processStep(currentStepIndexRef, videoRef, storyDemoInternalRef, stepsInternalRef.current)
-      })
+    const existingVideo = document.getElementById('story_video')
+    const videoReady = existingVideo
+      ? Promise.resolve(bindVideoElement(existingVideo))
+      : waitForElementInTop('#story_video', 300, 20).then(bindVideoElement)
+
+    videoReady
       .then(() => {
         if (isUnmounted) {
           return []
@@ -1764,7 +1797,7 @@ function WalkthroughComponent({
     if (currentStep.screenType === 'Screen_Page') {
       // Cancel any in-flight video onloadeddata from the previous step.
       detachVideoViewHandlers(video)
-      setShowSpinner(false)
+      setShowSpinner(!hasShownFirstScreenRef.current)
       // Must re-enable before any await — Video clears these, and a slow/failed
       // showScreen would otherwise leave hotspots hidden after Video → Page.
       setShowTooltip(true)
@@ -1847,6 +1880,7 @@ function WalkthroughComponent({
       const spec = videoStepMedia(currentStep, screen)
       if (!spec) {
         console.error('Screen_Video missing Mux playback_ids', screen && screen._id)
+        hideFirstScreenSpinner()
         return
       }
 
@@ -1876,12 +1910,15 @@ function WalkthroughComponent({
         lastVideoLoadKeyForZoomSpanUpdatesRef.current === videoLoadKey &&
         !!hlsRef.current
 
-      if (alreadyBound && isInEditorRef.current) {
+      if (alreadyBound) {
+
         video.poster = posterUrl
         video.style.background = `url("${posterUrl}")`
         video.style.backgroundSize = 'cover'
         makeVisible(MAIN_VIEWS.VIDEO, {})
+        hideFirstScreenSpinner()
       } else {
+
       const videoBindGeneration = ++videoViewGenerationRef.current
 
       // Always await here — even when the poster is already cached from preload.
@@ -1911,28 +1948,35 @@ function WalkthroughComponent({
           console.log('videoRef.current.currentTime = ' + (spec.startTime || 0) + ' updated because of processStep')
         }
 
-        video.onloadeddata = function (e) {
-          // Stale callback after navigating away from this video step.
+        function revealVideo() {
           if (videoBindGeneration !== videoViewGenerationRef.current) {
+
             return
           }
           const stillVideoStep = stepsInternalRef.current[currentStepIndex.current]
           if (!stillVideoStep || stillVideoStep.screenType !== 'Screen_Video') {
+
             return
           }
 
           if (!isInEditorRef.current) {
+
             video.play()
           }
 
           video.playbackRate = currentStep.playbackRate ? currentStep.playbackRate : 1.2
 
           makeVisible(MAIN_VIEWS.VIDEO, {})
+          hideFirstScreenSpinner()
         }
+
+        video.onloadeddata = revealVideo
+        video.oncanplay = revealVideo
 
         // loadeddata may already have fired (preload, or MSE cache on cold start).
         if (video.readyState >= 2) {
-          video.onloadeddata()
+
+          revealVideo()
         }
 
 
@@ -2043,7 +2087,16 @@ function WalkthroughComponent({
       // Cancel any in-flight video onloadeddata from the previous step — otherwise
       // a late loadeddata can makeVisible(VIDEO) and blank this screenshot.
       detachVideoViewHandlers(video)
-      setShowSpinner(false)
+      setShowSpinner(!hasShownFirstScreenRef.current)
+
+      if (!hasShownFirstScreenRef.current) {
+
+        await waitForPosterImage(currentStep.imageUrl)
+        if (isStale()) {
+
+          return
+        }
+      }
 
       if (screen.customTransitions) {
 
@@ -2121,6 +2174,12 @@ function WalkthroughComponent({
       // setupPointerTransitions(window.config.TRANSITIONS[screen._id])
     }
 
+    // Video steps hide it on first frame (revealVideo).
+    if (currentStep.screenType !== 'Screen_Video' || !video) {
+
+      hideFirstScreenSpinner()
+    }
+
     setIsStepScreenReady(true)
 
     setCurrentStepIndexState(currentStepIndex.current)
@@ -2185,6 +2244,7 @@ function WalkthroughComponent({
               website = 'https://' + website
             }
 
+            emitPlayerEvent('livedemo_cta_click', { url: website })
             window.open(website, '_blank')
           })
         } else if (transition.gotoType === 'screen') {
@@ -2354,7 +2414,11 @@ function WalkthroughComponent({
       return
     }
 
-    setVideoLayerVisible(view === MAIN_VIEWS.VIDEO)
+    // JSX className on VideoWrapper fights classList. Flush so a later
+    // setVideoRatioWidth/Height commit cannot re-apply `hidden` after we reveal.
+    flushSync(() => {
+      setVideoLayerVisible(view === MAIN_VIEWS.VIDEO)
+    })
 
     if (view === MAIN_VIEWS.IFRAME) {
       iframeElem.classList.add('zIndex2')
@@ -2890,6 +2954,7 @@ function WalkthroughComponent({
 
     if (!isInEditor) {
       pushStepUrl(stepNumber)
+      emitPlayerEvent('livedemo_step_view', { step_number: stepNumber, step_count: steps.length })
     }
 
 
@@ -3633,6 +3698,7 @@ function WalkthroughComponent({
           $isHotspot={step && step.view && step.view.viewType === STEP_VIEWS.HOTSPOT}
           $isInEditor={isInEditor}
           $pickMode={isInEditor && editorPickMode}
+          $isMobile={isMobile}
         >
 
           {getStepView(storyDemoState, step, prevStep, memoizedInnerWidth, memoizedInnerHeight, scaleValuesRef, isScaled, stepIsOverlayEnabled, isInEditor)}
@@ -3880,6 +3946,7 @@ function WalkthroughComponent({
         scaleMain={scaleMain}
         videoRef={videoRef}
         currentStep={stepsInternalRef.current[currentStepIndexState]}
+        isStepScreenReady={isStepScreenReady}
         currentScreen={currentScreenDoc}
         innerWidth={innerWidth}
         innerHeight={innerHeight}
@@ -3901,7 +3968,7 @@ const WC = {
     width: 100%;
     position: absolute;
     z-index: 9999999999999;
-    background: #111;
+    background: #fff;
   `
 }
 
@@ -3920,6 +3987,10 @@ const WS = {
 
     border-radius: 20px;
     box-shadow: 0 0 0 1px rgb(17 24 39 / 16%);
+
+    @media (width < 850px), (height < 450px) {
+      border-radius: 0;
+    }
 
     -webkit-user-select: none;
     -moz-user-select: none;
@@ -4007,24 +4078,26 @@ const WS = {
       pointer-events: ${({ $pickMode }) => $pickMode ? 'none' : 'auto'};
     }
 
-    ${({ isOverlayEnabled, overlayBackgroundColor, isPopup }) => {
-
-
-      if (isOverlayEnabled) {
-
-        return `
+    ${({ isOverlayEnabled, isPopup, $isMobile }) => {
+      if (!isOverlayEnabled && !isPopup) return ''
+      // Mobile bottom bar is 41px at z-index 999, above this popup (998).
+      // Leave that strip to the bar so a low CTA is not covered.
+      // The 20px bottom radius belongs on the bar (the frame corner), not on
+      // this shorter box, or the overlay rounds the seam above the bar.
+      const height = (isPopup && $isMobile) ? 'calc(100% - 41px)' : '100%'
+      const squareBottom = (isPopup && $isMobile) ? `
+          border-bottom-left-radius: 0;
+          border-bottom-right-radius: 0;
+          && #popup {
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+          }
+      ` : ''
+      return `
           width: 100%;
-          height: 100%;
-
+          height: ${height};
+          ${squareBottom}
          `
-      }
-
-      if (isPopup) {
-        return `
-          width: 100%;
-          height: 100%;
-         `
-      }
     }} //transform-origin: center;
 
         // padding-bottom: ${(props) => ((props.fullHeight) / props.fullWidth) * 100}%; /* 16:9 */
@@ -4760,6 +4833,9 @@ const WS = {
     align-self: stretch;
     width: 100%;
     min-height: 41px;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    overflow: hidden;
     background-color: ${({ $backgroundColor }) => $backgroundColor};
     color: ${({ $color }) => $color};
     display: flex;

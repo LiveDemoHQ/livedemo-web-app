@@ -377,7 +377,7 @@ const TH = {
     background-color: var(--ld-surface, #f3f3f3);
     height: 65px;
     border-radius: 6px;
-    border: 1px solid ${Colors.primaryColor};
+    border: 1px solid ${Colors.cardBorderColor};
     &&:hover {
       cursor: pointer;
     }

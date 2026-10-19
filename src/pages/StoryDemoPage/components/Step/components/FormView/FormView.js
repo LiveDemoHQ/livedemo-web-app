@@ -899,7 +899,7 @@ const ST = {
   DragHandle: styled.div`
     cursor: grab;
     padding: 6px 4px 0 0;
-    color: #8c8c8c;
+    color: #6b7280;
   `,
   FieldMeta: styled.div`
     flex: 1;
@@ -923,7 +923,7 @@ const ST = {
   FieldTypeHint: styled.p`
     margin: 0;
     font-size: 0.75em;
-    color: #8c8c8c;
+    color: #5c6370;
     text-transform: capitalize;
   `,
   OptionsBlock: styled.div`

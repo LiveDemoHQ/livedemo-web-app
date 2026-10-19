@@ -14,7 +14,7 @@ import styled, { keyframes } from 'styled-components'
 import Colors from '../../constants/mainColors'
 import { bindActionCreators } from 'redux'
 import { connect } from 'react-redux'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import IconTextButton from '../../components/IconTextButton/IconTextButton'
 import StyledInput from '../../components/StyledInput/StyledInput'
 
@@ -26,6 +26,7 @@ import { showErrorsForResponse } from '../../utils/helperFunctions'
 import { authWithEmailAndPassword, googleAuthenticate, registerWithEmailAndPassword } from '../../actions/authActions'
 
 import axios from '../../utils/axiosInstance'
+import { toast } from 'react-hot-toast'
 import { getPostLoginPathFromLocation } from '../../utils/postLoginRedirect'
 
 const { Content } = Layout
@@ -87,6 +88,49 @@ const LoginPage = (props) => {
     window.location.assign(googleUrl)
   }
 
+  useEffect(() => {
+    const ssoError = searchParams.get('ssoError')
+    if (ssoError) {
+
+      toast.error(ssoError)
+    }
+  }, [])
+
+  // Backend answers 403 { sso: true, redirectUrl } when the email's domain enforces SSO
+  function redirectIfSso(error) {
+    const data = error && error.response && error.response.data
+    if (data && data.sso && data.redirectUrl) {
+
+      window.location.assign(data.redirectUrl)
+      return true
+    }
+    return false
+  }
+
+  function onSso() {
+    if (!emailAddress.trim()) {
+
+      toast.error('Enter your work email first')
+      return
+    }
+    setIsLoading(true)
+    axios.post('sso/discover', { email: emailAddress.trim() })
+      .then(res => {
+        if (res.data && res.data.redirectUrl) {
+
+          window.location.assign(res.data.redirectUrl)
+        } else {
+
+          setIsLoading(false)
+          toast.error('Single sign-on is not set up for this email domain')
+        }
+      })
+      .catch(error => {
+        setIsLoading(false)
+        showErrorsForResponse(error)
+      })
+  }
+
   function onLogin(e) {
     setIsLoading(true)
     // postWarm(CONFIG.LANDING_PAGE_CLIENT_TOKEN)
@@ -102,6 +146,7 @@ const LoginPage = (props) => {
         navigate(postLoginRedirectPath, { replace: true })
       })
       .catch(error => {
+        if (redirectIfSso(error)) return
         showErrorsForResponse(error)
         setIsLoading(false)
       })
@@ -125,6 +170,7 @@ const LoginPage = (props) => {
         navigate(postRegisterRedirectPath, { replace: true })
       })
       .catch(error => {
+        if (redirectIfSso(error)) return
         showErrorsForResponse(error)
         setIsLoading(false)
       })
@@ -234,7 +280,7 @@ const LoginPage = (props) => {
                       <S.InputGroup>
                         <S.LabelRow>
                           <S.Label>Password</S.Label>
-                          {/*<S.ForgotPassword>Forgot password?</S.ForgotPassword>*/}
+                          <S.ForgotPassword as={Link} to="/forgot-password">Forgot password?</S.ForgotPassword>
                         </S.LabelRow>
                         <S.StyledInput
                           size="large"
@@ -254,6 +300,10 @@ const LoginPage = (props) => {
                         Log In
                         <S.LoginButtonIcon type={'arrow-right'}/>
                       </S.LoginButton>
+
+                      <S.BottomText>
+                        <S.Link onClick={onSso}>Continue with SSO</S.Link> using the email above
+                      </S.BottomText>
 
                       <S.BottomText>
                         Don't have an account? <S.Link onClick={() => setActiveTab(TAB_KEYS.register)}>Sign up free</S.Link>
@@ -814,5 +864,7 @@ function mapDispatchToProps(dispatch) {
     }, dispatch)
   }
 }
+
+export { S as LoginStyles }
 
 export default connect(mapStateToProps, mapDispatchToProps)(LoginPage)

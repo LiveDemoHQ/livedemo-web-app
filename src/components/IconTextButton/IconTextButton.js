@@ -26,7 +26,7 @@ const S = {
     color: '#8d9599',
     textAlign: 'center',
     display: 'flex',
-    border: 'solid 1px #dae3f2',
+    border: 'solid 1px var(--ld-border, #dae3f2)',
     height: '50px',
     width: '300px',
     borderRadius: '5px',

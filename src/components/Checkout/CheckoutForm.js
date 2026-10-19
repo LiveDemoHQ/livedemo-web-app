@@ -412,7 +412,7 @@ const S = {
       width: 1.5em;
       height: 1.5em;
       vertical-align: middle;
-      fill: ${Colors.primaryColor};
+      fill: ${Colors.iconColor};
     }
 `,
   Label: styled.label`
