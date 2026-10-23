@@ -110,4 +110,4 @@ Output is placed in `dist/`. Deploy `dist/` to S3 or any static host.
 
 ## License
 
-MIT License (see [`LICENSE`](LICENSE)).
+Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT), see [`LICENSE`](LICENSE). Each version becomes MIT-licensed two years after its release.

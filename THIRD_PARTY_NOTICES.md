@@ -1,6 +1,6 @@
 # Third-party notices
 
-The application code in this repository is licensed under the MIT License (see [LICENSE](./LICENSE)), **except** where noted below. Those components remain under their original licenses; you must retain their notices and comply with their terms when you copy or distribute this software.
+The application code in this repository is licensed under the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT, see [LICENSE](./LICENSE)), **except** where noted below. Those components remain under their original licenses; you must retain their notices and comply with their terms when you copy or distribute this software.
 
 ---
 
@@ -48,4 +48,4 @@ The LAME project describes commercial use under the LGPL as follows (paraphrased
 
 ## Other npm dependencies
 
-Most other dependencies are MIT, ISC, BSD, Apache-2.0, or similarly permissive. Their license metadata is in `package-lock.json` / each package’s `package.json` under `node_modules/`. This document highlights **vendored** LGPL code and **MPL** assets that are easy to miss in a typical MIT project.
+Most other dependencies are MIT, ISC, BSD, Apache-2.0, or similarly permissive. Their license metadata is in `package-lock.json` / each package’s `package.json` under `node_modules/`. This document highlights **vendored** LGPL code and **MPL** assets that are easy to miss in a typical permissively licensed project.
