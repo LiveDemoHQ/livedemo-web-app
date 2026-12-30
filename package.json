@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "LiveDemo Editor - app.livedemo.ai",
   "author": "George Apostolov",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "engines": {
     "node": ">=8",
     "npm": ">=3"
@@ -49,8 +49,11 @@
     "bundle": "node configEnv.js && npx webpack --progress --mode=production --config webpack.inject.prod.config.js",
     "bundle-agent-inject": "npx webpack-dev-server --config webpack.agent.inject.config.js --progress --mode=development",
     "bundle-agent": "node configEnv.js && npx webpack --progress --mode=production --config webpack.agent.inject.prod.config.js",
+    "bundle-showcase-inject": "npx webpack-dev-server --config webpack.showcase.inject.config.js --progress --mode=development",
+    "bundle-showcase": "node configEnv.js && npx webpack --progress --mode=production --config webpack.showcase.inject.prod.config.js",
     "bundle-embed-inject": "npx webpack-dev-server --config webpack.embed.config.js --progress --mode=development",
-    "bundle-embed": "node configEnv.js && npx webpack --progress --mode=production --config webpack.embed.prod.config.js"
+    "bundle-embed": "node configEnv.js && npx webpack --progress --mode=production --config webpack.embed.prod.config.js",
+    "bundle-inject-all": "npm run bundle-inject & npm run bundle-agent-inject & npm run bundle-showcase-inject & npm run bundle-embed-inject & wait"
   },
   "dependencies": {
     "@anam-ai/js-sdk": "4.27.1",
@@ -68,6 +71,8 @@
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-inject": "5.0.5",
     "@rollup/plugin-replace": "6.0.3",
+    "@sentry/browser": "9.47.2",
+    "@sentry/react": "9.47.2",
     "@stripe/react-stripe-js": "5.4.1",
     "@stripe/stripe-js": "8.6.1",
     "@tippyjs/react": "^4.2.6",
